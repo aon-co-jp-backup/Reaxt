@@ -940,4 +940,12 @@ mod tests {
         assert_eq!(Some(false).to_wire(), "false");
         assert_eq!(None::<bool>.to_wire(), "null");
     }
+
+    #[test]
+    fn deep_nesting_beyond_limit_is_rejected_and_shallow_is_fine() {
+        let shallow = format!("{}1{}", "[".repeat(5), "]".repeat(5));
+        assert!(decode::<Vec<Vec<Vec<Vec<Vec<i64>>>>>>(&shallow).is_ok());
+        let deep = format!("{}1{}", "[".repeat(5000), "]".repeat(5000));
+        assert!(decode::<Vec<i64>>(&deep).is_err());
+    }
 }

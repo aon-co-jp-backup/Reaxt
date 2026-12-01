@@ -889,6 +889,18 @@ mod tests {
         );
     }
 
+
+    #[test]
+    fn integers_are_exact_up_to_2_pow_53_and_report_int_gql_type() {
+        let max_exact: i64 = 1 << 53;
+        assert_eq!(decode::<i64>(&max_exact.to_string()), Ok(max_exact));
+        assert_eq!(decode::<i64>(&(-max_exact).to_string()), Ok(-max_exact));
+        assert_eq!(max_exact.to_wire(), "9007199254740992");
+        assert_eq!(<i64 as Wire>::gql_type(), GqlType::Int);
+        assert_eq!(<u8 as Wire>::gql_type(), GqlType::Int);
+        assert_eq!(decode::<u64>("0"), Ok(0));
+        assert!(decode::<u64>("-1").is_err());
+    }
     #[test]
     fn vec_of_tuples_round_trips_and_one_bad_element_fails_the_whole_list() {
         let v: Vec<(String, i64)> = decode("[[\"a\",1],[\"b\",-2]]").unwrap();

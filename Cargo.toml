@@ -11,11 +11,11 @@ repository = "https://github.com/aon-co-jp/Reaxt"
 unsafe_code = "deny"
 
 [dependencies]
-rhtml5 = { git = "https://github.com/aon-co-jp/RS-HTML", optional = true }
-rcss3 = { git = "https://github.com/aon-co-jp/RS-CSS", optional = true }
+rhtml5 = { git = "https://github.com/aon-co-jp/RHTML", optional = true }
+rcss3 = { git = "https://github.com/aon-co-jp/RCSS", optional = true }
 
 [features]
-# RS-HTML/RS-CSSのDOM木とVNodeを接続(RS-Reactから引き継いだ任意機能)
+# RHTML/RCSSのDOM木とVNodeを接続(RS-Reactから引き継いだ任意機能)
 dom_bridge = ["dep:rhtml5", "dep:rcss3"]
 
 [workspace]

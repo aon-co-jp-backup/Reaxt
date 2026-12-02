@@ -295,11 +295,13 @@ impl App {
                 return g(req, &call);
             }
         }
-        if let Some((status, json)) = self.backend.call(req.method, req.path, req.headers, req.body) {
+        if let Some((status, extra, json)) = self.backend.call_full(req.method, req.path, req.headers, req.body) {
+            let mut headers = vec![("cache-control".to_string(), "no-store".to_string())];
+            headers.extend(extra);
             return Response {
                 status,
                 content_type: "application/json; charset=utf-8",
-                headers: vec![("cache-control".into(), "no-store".into())],
+                headers,
                 bytes: None, chunks: None, streaming: None,
                 body: json,
             };

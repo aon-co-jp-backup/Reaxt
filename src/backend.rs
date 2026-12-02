@@ -56,8 +56,63 @@ pub type MethodFn = Arc<dyn Fn(&Ctx, &str) -> Result<String, Denied> + Send + Sy
 /// 成功時のステータスも返せるメソッド(200以外の2xx、例 201)。
 pub type StatusMethodFn = Arc<dyn Fn(&Ctx, &str) -> Result<(u16, String), Denied> + Send + Sync>;
 
+/// 応答ヘッダー・3xxリダイレクトも返せるメソッドの結果。
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Reply {
+    pub status: u16,
+    pub headers: Vec<(String, String)>,
+    pub body: String,
+}
+
+impl Reply {
+    pub fn new(status: u16, body: impl Into<String>) -> Self {
+        Reply { status, headers: Vec::new(), body: body.into() }
+    }
+    /// 301/302/303/307/308 と `Location`。本文は空。
+    pub fn redirect(status: u16, location: impl Into<String>) -> Self {
+        Reply { status, headers: vec![("location".into(), location.into())], body: String::new() }
+    }
+    pub fn header(mut self, k: impl Into<String>, v: impl Into<String>) -> Self {
+        self.headers.push((k.into(), v.into()));
+        self
+    }
+}
+
+pub type ReplyMethodFn = Arc<dyn Fn(&Ctx, &str) -> Result<Reply, Denied> + Send + Sync>;
+
+/// 検証して整える。2xx、またはLocation付きの301/302/303/307/308だけ通す。
+/// ヘッダーに改行・不正名、ホスト管理の見出し(content-length等)が含まれたら500にする。
+fn finalize(r: Reply) -> (u16, Vec<(String, String)>, String) {
+    let bad = |m: &str| {
+        let (st, j) = err_json(&Denied::new(500, m));
+        (st, Vec::new(), j)
+    };
+    for (k, v) in &r.headers {
+        let ok_name = !k.is_empty() && k.bytes().all(|b| b.is_ascii_alphanumeric() || b"-_".contains(&b));
+        if !ok_name || v.contains(['\r', '\n', '\0']) {
+            return bad("handler returned an invalid response header");
+        }
+        let l = k.to_ascii_lowercase();
+        if ["content-length", "transfer-encoding", "connection", "content-type"].contains(&l.as_str()) {
+            return bad("handler set a host-managed response header");
+        }
+    }
+    match r.status {
+        204 | 205 => (r.status, r.headers, String::new()),
+        200..=299 => (r.status, r.headers, r.body),
+        301 | 302 | 303 | 307 | 308 => {
+            let loc = r.headers.iter().find(|(k, _)| k.eq_ignore_ascii_case("location")).map(|(_, v)| v.as_str());
+            match loc {
+                Some(l) if !l.is_empty() => (r.status, r.headers, String::new()),
+                _ => bad("redirect without Location"),
+            }
+        }
+        _ => bad("handler returned a non-2xx success status"),
+    }
+}
+
 struct Entry {
-    handler: StatusMethodFn,
+    handler: ReplyMethodFn,
     guards: Vec<Guard>,
 }
 
@@ -66,7 +121,7 @@ struct Entry {
 pub struct Module {
     providers: Vec<Box<dyn FnOnce(&mut Container)>>,
     guards: Vec<Guard>,
-    methods: Vec<(String, String, StatusMethodFn)>,
+    methods: Vec<(String, String, ReplyMethodFn)>,
 }
 
 impl Module {
@@ -89,7 +144,7 @@ impl Module {
         method: &str,
         f: impl Fn(&Ctx, &str) -> Result<String, Denied> + Send + Sync + 'static,
     ) -> Self {
-        self.methods.push((service.into(), method.into(), Arc::new(move |c, b| f(c, b).map(|j| (200, j)))));
+        self.methods.push((service.into(), method.into(), Arc::new(move |c, b| f(c, b).map(|j| Reply::new(200, j)))));
         self
     }
     /// 成功時のステータスを選べるメソッド。`Ok((201, json))`のように2xx(200..=299)を返す。
@@ -99,6 +154,16 @@ impl Module {
         service: &str,
         method: &str,
         f: impl Fn(&Ctx, &str) -> Result<(u16, String), Denied> + Send + Sync + 'static,
+    ) -> Self {
+        self.methods.push((service.into(), method.into(), Arc::new(move |c, b| f(c, b).map(|(st, j)| Reply::new(st, j)))));
+        self
+    }
+    /// 成功ステータス・応答ヘッダー・3xxリダイレクト(`Reply::redirect`)を返せるメソッド。
+    pub fn method_reply(
+        mut self,
+        service: &str,
+        method: &str,
+        f: impl Fn(&Ctx, &str) -> Result<Reply, Denied> + Send + Sync + 'static,
     ) -> Self {
         self.methods.push((service.into(), method.into(), Arc::new(f)));
         self
@@ -135,31 +200,36 @@ impl Backend {
     }
 
     /// Connect単純呼び出し。該当メソッドが無ければ`None`(ページ側へ回す)。
-    /// 戻り値は(ステータス, JSON本文)。
+    /// 戻り値は(ステータス, JSON本文)。応答ヘッダーが要るなら`call_full`。
     pub fn call(&self, http_method: &str, path: &str, headers: &[(String, String)], body: &str) -> Option<(u16, String)> {
+        self.call_full(http_method, path, headers, body).map(|(st, _, b)| (st, b))
+    }
+
+    /// `call`に応答ヘッダーも付けた版。戻り値は(ステータス, 応答ヘッダー, 本文)。
+    pub fn call_full(&self, http_method: &str, path: &str, headers: &[(String, String)], body: &str) -> Option<(u16, Vec<(String, String)>, String)> {
         let path = path.split(['?', '#']).next().unwrap_or("");
         let (svc, m) = path.strip_prefix('/')?.rsplit_once('/')?;
         let entry = self.methods.get(&(svc.to_string(), m.to_string()))?;
+        let e = |d: Denied| {
+            let (st, j) = err_json(&d);
+            Some((st, Vec::new(), j))
+        };
         if http_method != "POST" {
-            return Some(err_json(&Denied::new(405, "POST only")));
+            return e(Denied::new(405, "POST only"));
         }
         if body.len() > MAX_BODY {
-            return Some(err_json(&Denied::new(413, "body too large")));
+            return e(Denied::new(413, "body too large"));
         }
         let ctx = Ctx { container: &self.container, headers };
         for g in self.global_guards.iter().chain(entry.guards.iter()) {
             if let Err(d) = g(&ctx) {
-                return Some(err_json(&d));
+                return e(d);
             }
         }
-        Some(match (entry.handler)(&ctx, body) {
-            Ok((st, json)) => match st {
-                204 | 205 => (st, String::new()),
-                200..=299 => (st, json),
-                _ => err_json(&Denied::new(500, "handler returned a non-2xx success status")),
-            },
-            Err(d) => err_json(&d),
-        })
+        match (entry.handler)(&ctx, body) {
+            Ok(r) => Some(finalize(r)),
+            Err(d) => e(d),
+        }
     }
 }
 
@@ -224,6 +294,31 @@ mod tests {
         assert_eq!(b.call("POST", "/demo.Item/Create", &[], "{}"), Some((201, "{\"id\":1}".into())));
         assert_eq!(b.call("POST", "/demo.Item/Del", &[], "{}"), Some((204, String::new())));
         assert_eq!(b.call("POST", "/demo.Item/Bad", &[], "{}").unwrap().0, 500);
+    }
+
+    #[test]
+    fn method_reply_redirect_and_headers() {
+        let mut b = Backend::default();
+        b.register(
+            Module::new()
+                .method_reply("demo.R", "Go", |_, _| Ok(Reply::redirect(302, "/next").header("set-cookie", "a=1; HttpOnly")))
+                .method_reply("demo.R", "Made", |_, _| Ok(Reply::new(201, "{}").header("x-id", "7")))
+                .method_reply("demo.R", "NoLoc", |_, _| Ok(Reply::new(302, "")))
+                .method_reply("demo.R", "Inject", |_, _| Ok(Reply::new(200, "{}").header("x", "a\r\nset-cookie: evil=1")))
+                .method_reply("demo.R", "Host", |_, _| Ok(Reply::new(200, "{}").header("Content-Length", "1")))
+                .method_reply("demo.R", "Teapot", |_, _| Ok(Reply::new(418, "{}"))),
+        );
+        let go = b.call_full("POST", "/demo.R/Go", &[], "{}").unwrap();
+        assert_eq!(go.0, 302);
+        assert!(go.1.contains(&("location".into(), "/next".into())) && go.1.iter().any(|(k, _)| k == "set-cookie") && go.2.is_empty());
+        let made = b.call_full("POST", "/demo.R/Made", &[], "{}").unwrap();
+        assert_eq!((made.0, made.2.as_str()), (201, "{}"));
+        assert!(made.1.contains(&("x-id".into(), "7".into())));
+        for p in ["NoLoc", "Inject", "Host", "Teapot"] {
+            let r = b.call_full("POST", &format!("/demo.R/{p}"), &[], "{}").unwrap();
+            assert_eq!(r.0, 500, "{p}");
+            assert!(r.1.is_empty());
+        }
     }
 
     #[test]

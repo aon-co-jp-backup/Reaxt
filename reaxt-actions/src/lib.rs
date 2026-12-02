@@ -29,6 +29,29 @@ impl<I, O> Action<I, O> {
 }
 
 /// サーバー側の登録(`Module`の拡張)。
+/// `action_reply` の戻り値。出力 `out` は3xxでは `None`。
+pub struct ActionReply<O> {
+    pub status: u16,
+    pub out: Option<O>,
+    pub headers: Vec<(String, String)>,
+}
+
+impl<O> ActionReply<O> {
+    pub fn ok(out: O) -> Self {
+        ActionReply { status: 200, out: Some(out), headers: Vec::new() }
+    }
+    pub fn status(status: u16, out: O) -> Self {
+        ActionReply { status, out: Some(out), headers: Vec::new() }
+    }
+    pub fn redirect(status: u16, location: impl Into<String>) -> Self {
+        ActionReply { status, out: None, headers: vec![("location".into(), location.into())] }
+    }
+    pub fn header(mut self, k: impl Into<String>, v: impl Into<String>) -> Self {
+        self.headers.push((k.into(), v.into()));
+        self
+    }
+}
+
 pub trait ModuleActions: Sized {
     fn action<I, O, F>(self, a: &Action<I, O>, f: F) -> Self
     where
@@ -44,6 +67,14 @@ pub trait ModuleActions: Sized {
         O: Wire + 'static,
         F: Fn(&Ctx, I) -> Result<O, Denied> + Send + Sync + 'static;
 
+    /// 成功ステータス・応答ヘッダー・3xxリダイレクトを返せる版(`ActionReply`)。
+    /// 3xx(301/302/303/307/308)は `Location` が必須、ヘッダーに改行や `content-length` 等は使えない(違反は500)。
+    fn action_reply<I, O, F>(self, a: &Action<I, O>, f: F) -> Self
+    where
+        I: Wire + 'static,
+        O: Wire + 'static,
+        F: Fn(&Ctx, I) -> Result<ActionReply<O>, Denied> + Send + Sync + 'static;
+
     /// `action` の成功ステータス指定版。`Ok((201, out))` のように 200..=299 を返せる(範囲外は500、204/205は本文なし)。
     fn action_status<I, O, F>(self, a: &Action<I, O>, f: F) -> Self
     where
@@ -53,6 +84,22 @@ pub trait ModuleActions: Sized {
 }
 
 impl ModuleActions for Module {
+    fn action_reply<I, O, F>(self, a: &Action<I, O>, f: F) -> Self
+    where
+        I: Wire + 'static,
+        O: Wire + 'static,
+        F: Fn(&Ctx, I) -> Result<ActionReply<O>, Denied> + Send + Sync + 'static,
+    {
+        subgraph::register_output(&a.path(), O::gql_type());
+        self.method_reply(a.service, a.method, move |ctx, body| {
+            let input = decode::<I>(body).map_err(|e| Denied::new(400, e))?;
+            let r = f(ctx, input)?;
+            let mut rep = reaxt::backend::Reply::new(r.status, r.out.map(|o| o.to_wire()).unwrap_or_default());
+            rep.headers = r.headers;
+            Ok(rep)
+        })
+    }
+
     fn action_status<I, O, F>(self, a: &Action<I, O>, f: F) -> Self
     where
         I: Wire + 'static,
@@ -449,6 +496,24 @@ mod tests {
         );
         assert_eq!(b.call("POST", "/demo.v1.Counter/Add", &[], r#"{"by":5}"#), Some((201, r#"{"total":5}"#.to_string())));
         assert_eq!(b.call("POST", "/demo.v1.Counter/Odd", &[], r#"{"by":5}"#).unwrap().0, 500);
+    }
+
+    #[test]
+    fn action_reply_redirect_and_headers() {
+        let mut b = reaxt::backend::Backend::default();
+        b.register(reaxt::backend::Module::new().action_reply(&ADD, |_, i| {
+            if i.by == 0 {
+                Ok(ActionReply::redirect(302, "/zero").header("set-cookie", "s=1"))
+            } else {
+                Ok(ActionReply::status(201, Total { total: i.by }).header("x-n", "1"))
+            }
+        }));
+        let r = b.call_full("POST", "/demo.v1.Counter/Add", &[], r#"{"by":0}"#).unwrap();
+        assert_eq!((r.0, r.2.as_str()), (302, ""));
+        assert!(r.1.contains(&("location".into(), "/zero".into())));
+        let r = b.call_full("POST", "/demo.v1.Counter/Add", &[], r#"{"by":3}"#).unwrap();
+        assert_eq!((r.0, r.2.as_str()), (201, r#"{"total":3}"#));
+        assert!(r.1.contains(&("x-n".into(), "1".into())));
     }
 
     #[test]

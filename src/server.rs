@@ -51,6 +51,9 @@ fn handle(app: &App, mut conn: TcpStream) -> std::io::Result<()> {
     };
     let reason = match r.status {
         200 => "OK",
+        201 => "Created",
+        202 => "Accepted",
+        204 => "No Content",
         400 => "Bad Request",
         401 => "Unauthorized",
         403 => "Forbidden",

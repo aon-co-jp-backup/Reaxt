@@ -53,8 +53,11 @@ impl Denied {
 pub type Guard = Arc<dyn Fn(&Ctx) -> Result<(), Denied> + Send + Sync>;
 pub type MethodFn = Arc<dyn Fn(&Ctx, &str) -> Result<String, Denied> + Send + Sync>;
 
+/// 成功時のステータスも返せるメソッド(200以外の2xx、例 201)。
+pub type StatusMethodFn = Arc<dyn Fn(&Ctx, &str) -> Result<(u16, String), Denied> + Send + Sync>;
+
 struct Entry {
-    handler: MethodFn,
+    handler: StatusMethodFn,
     guards: Vec<Guard>,
 }
 
@@ -63,7 +66,7 @@ struct Entry {
 pub struct Module {
     providers: Vec<Box<dyn FnOnce(&mut Container)>>,
     guards: Vec<Guard>,
-    methods: Vec<(String, String, MethodFn)>,
+    methods: Vec<(String, String, StatusMethodFn)>,
 }
 
 impl Module {
@@ -85,6 +88,17 @@ impl Module {
         service: &str,
         method: &str,
         f: impl Fn(&Ctx, &str) -> Result<String, Denied> + Send + Sync + 'static,
+    ) -> Self {
+        self.methods.push((service.into(), method.into(), Arc::new(move |c, b| f(c, b).map(|j| (200, j)))));
+        self
+    }
+    /// 成功時のステータスを選べるメソッド。`Ok((201, json))`のように2xx(200..=299)を返す。
+    /// 範囲外は500に落とす(3xx/4xxを成功として返さない)。204/205は本文を空にする。
+    pub fn method_status(
+        mut self,
+        service: &str,
+        method: &str,
+        f: impl Fn(&Ctx, &str) -> Result<(u16, String), Denied> + Send + Sync + 'static,
     ) -> Self {
         self.methods.push((service.into(), method.into(), Arc::new(f)));
         self
@@ -139,7 +153,11 @@ impl Backend {
             }
         }
         Some(match (entry.handler)(&ctx, body) {
-            Ok(json) => (200, json),
+            Ok((st, json)) => match st {
+                204 | 205 => (st, String::new()),
+                200..=299 => (st, json),
+                _ => err_json(&Denied::new(500, "handler returned a non-2xx success status")),
+            },
             Err(d) => err_json(&d),
         })
     }
@@ -192,6 +210,20 @@ mod tests {
                 }),
         );
         b
+    }
+
+    #[test]
+    fn success_status_2xx() {
+        let mut b = Backend::default();
+        b.register(
+            Module::new()
+                .method_status("demo.Item", "Create", |_, _| Ok((201, "{\"id\":1}".into())))
+                .method_status("demo.Item", "Del", |_, _| Ok((204, "x".into())))
+                .method_status("demo.Item", "Bad", |_, _| Ok((302, "{}".into()))),
+        );
+        assert_eq!(b.call("POST", "/demo.Item/Create", &[], "{}"), Some((201, "{\"id\":1}".into())));
+        assert_eq!(b.call("POST", "/demo.Item/Del", &[], "{}"), Some((204, String::new())));
+        assert_eq!(b.call("POST", "/demo.Item/Bad", &[], "{}").unwrap().0, 500);
     }
 
     #[test]

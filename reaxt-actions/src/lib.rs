@@ -43,9 +43,30 @@ pub trait ModuleActions: Sized {
         I: Wire + 'static,
         O: Wire + 'static,
         F: Fn(&Ctx, I) -> Result<O, Denied> + Send + Sync + 'static;
+
+    /// `action` の成功ステータス指定版。`Ok((201, out))` のように 200..=299 を返せる(範囲外は500、204/205は本文なし)。
+    fn action_status<I, O, F>(self, a: &Action<I, O>, f: F) -> Self
+    where
+        I: Wire + 'static,
+        O: Wire + 'static,
+        F: Fn(&Ctx, I) -> Result<(u16, O), Denied> + Send + Sync + 'static;
 }
 
 impl ModuleActions for Module {
+    fn action_status<I, O, F>(self, a: &Action<I, O>, f: F) -> Self
+    where
+        I: Wire + 'static,
+        O: Wire + 'static,
+        F: Fn(&Ctx, I) -> Result<(u16, O), Denied> + Send + Sync + 'static,
+    {
+        subgraph::register_output(&a.path(), O::gql_type());
+        self.method_status(a.service, a.method, move |ctx, body| {
+            let input = decode::<I>(body).map_err(|e| Denied::new(400, e))?;
+            let (st, out) = f(ctx, input)?;
+            Ok((st, out.to_wire()))
+        })
+    }
+
     fn action<I, O, F>(self, a: &Action<I, O>, f: F) -> Self
     where
         I: Wire + 'static,
@@ -417,6 +438,18 @@ mod tests {
         ids: Vec<u8>,
     }
     crate::wire_struct!(Mixed { name: String, on: bool, ids: Vec<u8> });
+
+    #[test]
+    fn action_status_returns_2xx() {
+        let mut b = reaxt::backend::Backend::default();
+        b.register(
+            reaxt::backend::Module::new()
+                .action_status(&ADD, |_, i| Ok((201, Total { total: i.by })))
+                .action_status(&Action::<Add, Total>::new("demo.v1.Counter", "Odd"), |_, i| Ok((302, Total { total: i.by }))),
+        );
+        assert_eq!(b.call("POST", "/demo.v1.Counter/Add", &[], r#"{"by":5}"#), Some((201, r#"{"total":5}"#.to_string())));
+        assert_eq!(b.call("POST", "/demo.v1.Counter/Odd", &[], r#"{"by":5}"#).unwrap().0, 500);
+    }
 
     #[test]
     fn richer_types_round_trip() {

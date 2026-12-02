@@ -34,17 +34,23 @@ pub struct ActionReply<O> {
     pub status: u16,
     pub out: Option<O>,
     pub headers: Vec<(String, String)>,
+    pub content_type: Option<String>,
 }
 
 impl<O> ActionReply<O> {
+    /// `res.type('html')` 相当(許可リスト: json/html/text/xml/css/js/csv。外は500)。
+    pub fn content_type(mut self, kind: impl Into<String>) -> Self {
+        self.content_type = Some(kind.into());
+        self
+    }
     pub fn ok(out: O) -> Self {
-        ActionReply { status: 200, out: Some(out), headers: Vec::new() }
+        ActionReply { status: 200, out: Some(out), headers: Vec::new(), content_type: None }
     }
     pub fn status(status: u16, out: O) -> Self {
-        ActionReply { status, out: Some(out), headers: Vec::new() }
+        ActionReply { status, out: Some(out), headers: Vec::new(), content_type: None }
     }
     pub fn redirect(status: u16, location: impl Into<String>) -> Self {
-        ActionReply { status, out: None, headers: vec![("location".into(), location.into())] }
+        ActionReply { status, out: None, headers: vec![("location".into(), location.into())], content_type: None }
     }
     pub fn header(mut self, k: impl Into<String>, v: impl Into<String>) -> Self {
         self.headers.push((k.into(), v.into()));
@@ -96,6 +102,9 @@ impl ModuleActions for Module {
             let r = f(ctx, input)?;
             let mut rep = reaxt::backend::Reply::new(r.status, r.out.map(|o| o.to_wire()).unwrap_or_default());
             rep.headers = r.headers;
+            if let Some(k) = r.content_type {
+                rep = rep.content_type(&k);
+            }
             Ok(rep)
         })
     }
@@ -514,6 +523,26 @@ mod tests {
         let r = b.call_full("POST", "/demo.v1.Counter/Add", &[], r#"{"by":3}"#).unwrap();
         assert_eq!((r.0, r.2.as_str()), (201, r#"{"total":3}"#));
         assert!(r.1.contains(&("x-n".into(), "1".into())));
+    }
+
+    #[test]
+    fn action_reply_content_type_and_cookies() {
+        let mut b = reaxt::backend::Backend::default();
+        b.register(reaxt::backend::Module::new().action_reply(&ADD, |_, i| {
+            let r = ActionReply::ok(Total { total: i.by })
+                .header("set-cookie", "a=1; Path=/; HttpOnly")
+                .header("set-cookie", "b=2; Path=/");
+            Ok(match i.by {
+                1 => r.content_type("html"),
+                2 => r.content_type("application/x-evil"),
+                _ => r,
+            })
+        }));
+        let r = b.call_full("POST", "/demo.v1.Counter/Add", &[], r#"{"by":1}"#).unwrap();
+        assert_eq!(r.1.iter().filter(|(k, _)| k == "set-cookie").count(), 2);
+        assert!(r.1.contains(&("content-type".into(), "text/html; charset=utf-8".into())));
+        assert_eq!(b.call_full("POST", "/demo.v1.Counter/Add", &[], r#"{"by":2}"#).unwrap().0, 500);
+        assert_eq!(reaxt::backend::encode_uri_component("a b/é"), "a%20b%2F%C3%A9");
     }
 
     #[test]

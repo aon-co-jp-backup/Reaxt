@@ -297,10 +297,19 @@ impl App {
         }
         if let Some((status, extra, json)) = self.backend.call_full(req.method, req.path, req.headers, req.body) {
             let mut headers = vec![("cache-control".to_string(), "no-store".to_string())];
-            headers.extend(extra);
+            let mut ctype = "application/json; charset=utf-8";
+            for (k, v) in extra {
+                if k.eq_ignore_ascii_case("content-type") {
+                    if let Some(c) = crate::backend::content_type_for(&v) {
+                        ctype = c;
+                    }
+                } else {
+                    headers.push((k, v));
+                }
+            }
             return Response {
                 status,
-                content_type: "application/json; charset=utf-8",
+                content_type: ctype,
                 headers,
                 bytes: None, chunks: None, streaming: None,
                 body: json,

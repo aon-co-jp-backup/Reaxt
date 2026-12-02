@@ -62,15 +62,52 @@ pub struct Reply {
     pub status: u16,
     pub headers: Vec<(String, String)>,
     pub body: String,
+    /// 許可リストにある Content-Type(`content_type("html")` 等)。未指定は application/json。
+    pub content_type: Option<&'static str>,
+}
+
+/// `res.type(..)` 相当の許可リスト(種別名または完全なMIME)から Content-Type を引く。
+pub fn content_type_for(kind: &str) -> Option<&'static str> {
+    Some(match kind.to_ascii_lowercase().split(';').next().unwrap_or("").trim() {
+        "json" | "application/json" => "application/json; charset=utf-8",
+        "html" | "text/html" => "text/html; charset=utf-8",
+        "text" | "txt" | "text/plain" => "text/plain; charset=utf-8",
+        "xml" | "application/xml" | "text/xml" => "application/xml; charset=utf-8",
+        "css" | "text/css" => "text/css; charset=utf-8",
+        "js" | "javascript" | "text/javascript" => "text/javascript; charset=utf-8",
+        "csv" | "text/csv" => "text/csv; charset=utf-8",
+        _ => return None,
+    })
+}
+
+/// `encodeURIComponent` 相当(英数字と `-_.!~*'()` 以外を%エンコード)。リダイレクト先への値の埋め込みに使う。
+pub fn encode_uri_component(s: &str) -> String {
+    let mut o = String::new();
+    for b in s.bytes() {
+        if b.is_ascii_alphanumeric() || b"-_.!~*'()".contains(&b) {
+            o.push(b as char);
+        } else {
+            o.push_str(&format!("%{b:02X}"));
+        }
+    }
+    o
 }
 
 impl Reply {
     pub fn new(status: u16, body: impl Into<String>) -> Self {
-        Reply { status, headers: Vec::new(), body: body.into() }
+        Reply { status, headers: Vec::new(), body: body.into(), content_type: None }
+    }
+    /// 許可リスト外の種別は不正な応答として500にする。
+    pub fn content_type(mut self, kind: &str) -> Self {
+        match content_type_for(kind) {
+            Some(c) => self.content_type = Some(c),
+            None => self.headers.push(("content-type".into(), kind.into())),
+        }
+        self
     }
     /// 301/302/303/307/308 と `Location`。本文は空。
     pub fn redirect(status: u16, location: impl Into<String>) -> Self {
-        Reply { status, headers: vec![("location".into(), location.into())], body: String::new() }
+        Reply { status, headers: vec![("location".into(), location.into())], body: String::new(), content_type: None }
     }
     pub fn header(mut self, k: impl Into<String>, v: impl Into<String>) -> Self {
         self.headers.push((k.into(), v.into()));
@@ -96,6 +133,10 @@ fn finalize(r: Reply) -> (u16, Vec<(String, String)>, String) {
         if ["content-length", "transfer-encoding", "connection", "content-type"].contains(&l.as_str()) {
             return bad("handler set a host-managed response header");
         }
+    }
+    let mut r = r;
+    if let Some(ct) = r.content_type {
+        r.headers.push(("content-type".into(), ct.into()));
     }
     match r.status {
         204 | 205 => (r.status, r.headers, String::new()),

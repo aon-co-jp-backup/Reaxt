@@ -282,6 +282,7 @@ fn code(status: u16) -> &'static str {
         404 => "not_found",
         405 | 413 => "failed_precondition",
         429 => "resource_exhausted",
+        504 => "deadline_exceeded",
         _ => "internal",
     }
 }

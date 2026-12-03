@@ -1099,3 +1099,21 @@ Status: a Rust-only front-end and back-end framework. Recently the Wire (typed d
 **日本語**: `url` を 2.5.9 へ更新(RUSTSEC-2026-0592)。`cargo test --workspace` は147件成功(失敗0)、`cargo audit` の脆弱性は0(保守終了の警告は残ります)。
 
 **English**: Updated `url` to 2.5.9 (RUSTSEC-2026-0592). `cargo test --workspace` passes 147 tests (0 failed); `cargo audit` reports no vulnerabilities (unmaintained warnings remain).
+
+## 2026-12-03 本物の RPoRea 出力と「画面なし」の修正 / A real RPoRea output and a fix for no-frontend builds
+
+**日本語**
+- pl2pl の `--backend rporea` が、Reaxt の App(画面は SSR でプログラム一覧、呼び出しは Connect 形式)を RPoRea で起動するコードを出すようになった(以前は RPoem 版と同じだった)。64KiB 上限、30秒で 504、`application/json` 以外は 400、待ち受けは 127.0.0.1。依存の場所は `RPOREA_DIR`(既定 `../RPoRea`、隣に Reaxt と RPoem が必要)。
+- `--frontend none` の rpoem/rporea がビルドできない不具合を修正。
+- Reaxt は 504 のエラーコードを `deadline_exceeded` にした(試験61件成功)。
+- 確認(WSL): C・C++・Fortran・COBOL・混在×rporea(画面あり/なし)と C×rpoem(なし)でビルド・整形・200・404・413、混在で 504。
+- 未了: `rust-wasm` の画面は WASM ではなく素の JavaScript。2RPoRea の出力の再試験。
+
+**English**
+- pl2pl `--backend rporea` now emits a Reaxt App (SSR page listing programs, Connect-style call) served by RPoRea; before, it was identical to the RPoem output. 64 KiB limit, 504 after 30 s, 400 for non-JSON content types, binds to 127.0.0.1. Dependency location: `RPOREA_DIR` (default `../RPoRea`, with Reaxt and RPoem beside it).
+- Fixed rpoem/rporea builds failing with `--frontend none`.
+- Reaxt now maps 504 to the `deadline_exceeded` code (61 tests pass).
+- Verified on WSL: C, C++, Fortran, COBOL and mixed with rporea (with and without a page) and C with rpoem (no page): build, formatting, 200, 404, 413; 504 on mixed.
+- Open: the `rust-wasm` page is plain JavaScript, not WASM; 2RPoRea outputs need retesting.
+
+**再開メッセージ / Resume message**: 前の続きです。`F:\runo\PORTING.md` の末尾を読み、2RPoRea の Reaxt 出力の実行確認と rust-wasm 画面の WASM 化を 2026-12-03 21:00 まで確認なしで進めてください。 / Continuing: read the end of `F:\runo\PORTING.md`, then verify 2RPoRea's Reaxt output by running it and work on a real WASM page, until 2026-12-03 21:00.

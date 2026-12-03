@@ -1,3 +1,3 @@
 source: aon-co-jp/Reaxt
-commit: 42b2c6b67ab97a3ea2884c5c33b4654c905245a4
-updated: 2026-12-03T04:29:54Z
+commit: 301b523847bc65c48ea69ed56c3fbcf540cfe9b6
+updated: 2026-12-03T11:20:26Z

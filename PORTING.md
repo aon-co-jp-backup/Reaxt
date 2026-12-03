@@ -1020,3 +1020,9 @@ Status: a Rust-only front-end and back-end framework. Recently the Wire (typed d
 
 **日本語**: `Reply::content_type(kind)` と `ActionReply::content_type(kind)` を追加(許可リスト: json/html/text/xml/css/js/csv または対応するMIME。外は500、`app.rs` が応答の Content-Type に反映)。`reaxt::backend::encode_uri_component`(encodeURIComponent 相当)も追加。複数の `set-cookie` は `.header` を繰り返せば別行で出る。2RPoRea の express_gen(res.cookie・res.type・動的 redirect)と同時変更で、生成物を WSL で build して curl -i で実測済み。
 **English**: Added `Reply::content_type(kind)` and `ActionReply::content_type(kind)` (allow list: json/html/text/xml/css/js/csv or the matching MIME; anything else gives 500; `app.rs` applies it as the response Content-Type) and `reaxt::backend::encode_uri_component` (like encodeURIComponent). Several `set-cookie` headers come out as separate lines by repeating `.header`. Changed together with 2RPoRea's express_gen (res.cookie, res.type, dynamic redirect); a generated app was built in WSL and measured with curl -i.
+
+## 2026-12-03 依存の脆弱性修正(url) / url advisory fixed
+
+**日本語**: `url` を 2.5.9 へ更新(RUSTSEC-2026-0592)。`cargo test --workspace` は147件成功(失敗0)、`cargo audit` の脆弱性は0(保守終了の警告は残ります)。
+
+**English**: Updated `url` to 2.5.9 (RUSTSEC-2026-0592). `cargo test --workspace` passes 147 tests (0 failed); `cargo audit` reports no vulnerabilities (unmaintained warnings remain).

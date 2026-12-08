@@ -6,7 +6,7 @@
 //! 通信はConnect単純呼び出し(`POST /pkg.Service/Method`、本文JSON)のみで、RESTは作らない。
 pub mod subgraph;
 use reaxt::backend::{Ctx, Denied, Module};
-use rust_json::{parse_light_secure, LightLimits};
+use rjson::{parse_light_secure, LightLimits};
 use std::marker::PhantomData;
 
 #[cfg(target_arch = "wasm32")]
@@ -176,7 +176,7 @@ pub trait Client {
     fn post(&self, path: &str, body: String, cb: Box<dyn FnOnce(RawResult)>);
 }
 
-/// Actionの入出力型が実装する、serde不要のJSON変換(読みはRS-JSONの`light`、上限・重複キー拒否つき)。
+/// Actionの入出力型が実装する、serde不要のJSON変換(読みはRJSONの`light`、上限・重複キー拒否つき)。
 /// `to_wire`はコンパクトなJSON文字列、`from_wire`は読み込み済みの値から作る。
 pub trait Wire: Sized {
     fn to_wire(&self) -> String;
@@ -305,7 +305,7 @@ impl Wire for bool {
 }
 impl Wire for String {
     fn to_wire(&self) -> String {
-        rust_json::quote_json(self)
+        rjson::quote_json(self)
     }
     fn from_wire(v: &LightValue) -> Result<Self, String> {
         v.as_str().map(str::to_string).ok_or_else(|| "文字列が必要です".into())
@@ -345,7 +345,7 @@ impl<T: Wire> Wire for Option<T> {
 /// 文字列キーの連想配列。GraphQLに連想配列の型は無いので、`JSON`として公開する。キーは並べ替えて出す(結果が毎回同じになる)。
 impl<T: Wire> Wire for std::collections::BTreeMap<String, T> {
     fn to_wire(&self) -> String {
-        let parts: Vec<String> = self.iter().map(|(k, v)| format!("{}:{}", rust_json::quote_json(k), v.to_wire())).collect();
+        let parts: Vec<String> = self.iter().map(|(k, v)| format!("{}:{}", rjson::quote_json(k), v.to_wire())).collect();
         format!("{{{}}}", parts.join(","))
     }
     fn from_wire(v: &LightValue) -> Result<Self, String> {
@@ -360,7 +360,7 @@ impl<T: Wire> Wire for std::collections::BTreeMap<String, T> {
 impl<T: Wire> Wire for std::collections::HashMap<String, T> {
     fn to_wire(&self) -> String {
         let sorted: std::collections::BTreeMap<&String, &T> = self.iter().collect();
-        let parts: Vec<String> = sorted.iter().map(|(k, v)| format!("{}:{}", rust_json::quote_json(k), v.to_wire())).collect();
+        let parts: Vec<String> = sorted.iter().map(|(k, v)| format!("{}:{}", rjson::quote_json(k), v.to_wire())).collect();
         format!("{{{}}}", parts.join(","))
     }
     fn from_wire(v: &LightValue) -> Result<Self, String> {
@@ -392,9 +392,9 @@ pub fn int_field(v: &LightValue, k: &str) -> Result<i64, String> {
 
 /// 1つの文字列フィールドだけのオブジェクト(`{"k":"v"}`)を書き出す補助。
 pub fn obj_json(fields: &[(&str, String)]) -> String {
-    format!("{{{}}}", fields.iter().map(|(k, v)| format!("{}:{v}", rust_json::quote_json(k))).collect::<Vec<_>>().join(","))
+    format!("{{{}}}", fields.iter().map(|(k, v)| format!("{}:{v}", rjson::quote_json(k))).collect::<Vec<_>>().join(","))
 }
-pub use rust_json::quote_json;
+pub use rjson::quote_json;
 
 /// 必須フィールドを任意の`Wire`型で取り出す(`wire_struct!`が使う)。
 pub fn field<T: Wire>(v: &LightValue, k: &str) -> Result<T, String> {
@@ -426,7 +426,7 @@ macro_rules! wire_struct {
         }
     };
 }
-pub use rust_json::LightValue;
+pub use rjson::LightValue;
 
 /// 型付きで呼び出す。`cb`は応答(または失敗)で1回だけ呼ばれる。
 pub fn call<I, O>(client: &dyn Client, a: &Action<I, O>, input: &I, cb: impl FnOnce(Result<O, ActionError>) + 'static)
@@ -976,7 +976,7 @@ mod tests {
         let v: Vec<Option<Box<String>>> = vec![Some(Box::new("a".into())), None];
         assert_eq!(v.to_wire(), "[\"a\",null]");
         assert_eq!(decode::<Vec<Option<Box<String>>>>("[\"a\",null]"), Ok(v));
-        // 重複キーは連想配列でも拒否される(RS-JSONの上限つき読み込み)
+        // 重複キーは連想配列でも拒否される(RJSONの上限つき読み込み)
         assert!(decode::<std::collections::BTreeMap<String, i64>>("{\"a\":1,\"a\":2}").is_err());
     }
     #[test]

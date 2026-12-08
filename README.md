@@ -17,10 +17,10 @@ cd my-app && reaxt dev                # ビルド+起動+変更の監視 http://
 
 - `src/` — ルート規約・SSR・ハイドレーション・Islands・バックエンド層(DI/ガード/Connect)・`react/`(仮想DOM・hooks)
 - `reaxt-rpoem/` — RPoem上で配信するアダプタ。`route(app)`はページ・静的アセット・Connect・外部連携の入口(Cosmoサブグラフ等)・`/_reaxt/manifest.json`を登録、`route_production(app)`はそれにRPoemのトレースと圧縮を重ねた本番向け既定(CORSは必要なら`.with_cors()`)
-- `reaxt-actions/` — Server Actions(型付きConnect呼び出し、JSONはRS-JSON)
+- `reaxt-actions/` — Server Actions(型付きConnect呼び出し、JSONはRJSON)
 - `reaxt-cli/` — `reaxt` コマンド
 - `examples/counter/` — SSR・Islands・Server Actionsのデモ
-- `examples/aruaru-admin/` — aruaru-admin Webの移植(全10画面、実aruaru-serverと実ブラウザで確認)。`ARUARU_GQL=host:port`で上流、`ARUARU_DB_ADMIN_TOKEN`でサーバー側中継のトークン(ブラウザには出ない)。管理操作は許可リスト11メソッドのみ中継。wasmはserde/serde_json不使用(RS-JSON `light` + `Wire`トレイト)
+- `examples/aruaru-admin/` — aruaru-admin Webの移植(全10画面、実aruaru-serverと実ブラウザで確認)。`ARUARU_GQL=host:port`で上流、`ARUARU_DB_ADMIN_TOKEN`でサーバー側中継のトークン(ブラウザには出ない)。管理操作は許可リスト11メソッドのみ中継。wasmはserde/serde_json不使用(RJSON `light` + `Wire`トレイト)
 - **Reactの各流儀の機能(2026-11-19)**: `reaxt::react` に、フック(`use_state`・`use_ref`・`use_memo`・`use_reducer`・`use_effect`・`use_layout_effect`・`use_id`・`use_deferred_value`・`use_transition`)、コンテキスト(`provide_context`・`use_context`)、`memo`、Fragment(`VNode::fragment`)、Suspense(`suspense`)、エラー境界(`error_boundary`、`Result`で返す方式でpanicは捕まえない)。Solid型のシグナル(`create_signal`・`create_effect`・`create_memo`・`batch`)、Vue風の呼び名(`vue::ref_`・`computed`・`watch`・`watch_effect`。`reactive`は作らない)。ブラウザ側は `wasm::portal(selector, id, render)`(独立した木を別要素へ描く。コンテキストは引き継がれない)。`stream` はストリーミングSSRのチャンク列(シェル+順不同の差し替え)を作る純関数で、chunkedでの送出はホスト側が必要。
 - **確認状況**: ストリーミングSSRの差し替えは `examples/counter` の `stream_demo`(chunkedで400msずつ送出)で実ブラウザ確認済み(A・Bとも差し替わり、`<`は文字のまま、templateとscriptは消える)。マウント直後の副作用による状態更新は、マウント後の初回flushで即反映(`/portal`で初期表示`runs=1`を確認)。シグナル・batch・Portalは `examples/counter` の `/portal` で実ブラウザ確認済み(本体の外の`#modal-root`にモーダルが描かれ、1回のクリックで2つのシグナルをbatch更新→副作用は1回だけ実行→表示に反映、コンソールエラー0)。ストリーミングは `App::stream(path, ..)` で登録でき、`reaxt-rpoem` が実際にchunkedで送出する(`cargo run -p reaxt-rpoem --example stream`でcurlのフレーム分割とブラウザ表示を確認)。**未確認**: 解決を非同期に待つ本物の遅延(今は解決関数を同期で呼び、フレームだけ分けて送る)、Preact互換API。
 - 実測(元のReact版比較): 元 JS 208KB(gzip 64KB)に対しReaxt版 wasm 202KB(gzip 84KB、リリース設定で縮小。当初366KB)で転送量は約1.3倍。利点は型の共有とJS/TSゼロ。手順は [PORTING.md](PORTING.md)
@@ -581,7 +581,7 @@ We verified the join not only with fake subgraphs but also with **independent, r
   - iPhone(iOS): 実機用(`aarch64-apple-ios`)とシミュレーター用(`aarch64-apple-ios-sim`)のビルド。
   - Android(NDK): `aarch64-linux-android`のビルド。
 - つまり、**Macでの動作(Python経由の実呼び出し)とiPhone向けのビルドが、CIで確認できました**。Androidはスマホの実機試験も成功済みです。iPhoneの実機・Macの実機での目視確認は、実機が無いのでできていません。
-- CIがつまずいた理由と直し方: RPoReaは兄弟のリポジトリを相対パスで使うので、CIでも`Reaxt`・`RPoem`・`RS-JSON`・`open-web-server`・`RS-SmartTCP`・`open-raid-z`・`open-cpu`・`open-cuda`・`open-directx`を同じ親フォルダーへ取得します(`working-directory: RPoRea`)。新しい兄弟リポジトリを使うようになったら、`ci.yml`に足してください。
+- CIがつまずいた理由と直し方: RPoReaは兄弟のリポジトリを相対パスで使うので、CIでも`Reaxt`・`RPoem`・`RJSON`・`open-web-server`・`RS-SmartTCP`・`open-raid-z`・`open-cpu`・`open-cuda`・`open-directx`を同じ親フォルダーへ取得します(`working-directory: RPoRea`)。新しい兄弟リポジトリを使うようになったら、`ci.yml`に足してください。
 - **まだ**: クラウドの定期実行(先にGitHubをClaudeにつなぐ)。iPhone・Macの実機での確認。
 
 ### English (natural, plain wording)
@@ -590,7 +590,7 @@ We verified the join not only with fake subgraphs but also with **independent, r
   - iPhone (iOS): builds for devices (`aarch64-apple-ios`) and the simulator (`aarch64-apple-ios-sim`).
   - Android (NDK): a build for `aarch64-linux-android`.
 - So **running on a Mac (a real call through Python) and building for iPhone are now confirmed in CI**. Android also passed the real-phone test. We have not checked by eye on a real iPhone or a real Mac, because we have no such devices.
-- Why CI tripped, and the fix: RPoRea uses sibling repositories through relative paths, so CI also checks out `Reaxt`, `RPoem`, `RS-JSON`, `open-web-server`, `RS-SmartTCP`, `open-raid-z`, `open-cpu`, `open-cuda` and `open-directx` into the same parent folder (`working-directory: RPoRea`). If RPoRea starts using another sibling repository, add it to `ci.yml`.
+- Why CI tripped, and the fix: RPoRea uses sibling repositories through relative paths, so CI also checks out `Reaxt`, `RPoem`, `RJSON`, `open-web-server`, `RS-SmartTCP`, `open-raid-z`, `open-cpu`, `open-cuda` and `open-directx` into the same parent folder (`working-directory: RPoRea`). If RPoRea starts using another sibling repository, add it to `ci.yml`.
 - **Still open**: scheduled cloud runs (first connect GitHub to Claude), and real-device checks on iPhone and Mac.
 
 
@@ -956,8 +956,8 @@ Situação: um framework de front e back escrito apenas em Rust. Recentemente os
 **English**: This repository's APIs are **Versionless**: no `v1` in URLs or package names; evolve by adding only, without breaking compatibility. Only add fields, new fields are optional, ignore unknown fields, rename by adding the new name and deprecating the old (default deadline 6 months or more, remove only after confirming zero use), tolerate unknown enum values, emergency security fixes are the exception. Existing `.v1` names stay for now so callers do not break; a versionless alias is added and `.v1` is retired in stages. Details and sources: the end of [`runo/API-POLICY.md`](https://github.com/aon-co-jp/runo/blob/main/API-POLICY.md). Rollout is step by step.
 
 ## API 方針: REST 全廃・gRPC / Connect へ
-**日本語**: このリポジトリでは **REST API を新規に作らない**。ブラウザ・`curl` から呼ぶ API は **Connect の単純呼び出し**(`POST /<パッケージ>.<Service>/<Method>`、`content-type: application/json`)、サービス間は **gRPC / gRPC-web**。GraphQL は読み取り専用。既存の REST は触るときに移し、移したら旧経路は消す。JSON は RS-JSON(`from_str_secure` / `parse_secure`)で読む。例外は相手の規格が形を決めるもの(ACME、OAuth/OIDC のコールバック、第三者の Webhook、ヘルスチェック、静的ファイル、OTLP)のみ。迷ったら Connect。正本は [`runo/API-POLICY.md`](https://github.com/aon-co-jp/runo/blob/main/API-POLICY.md)。
-**English**: This repository **does not add new REST APIs**. APIs called from browsers or `curl` use **Connect unary calls** (`POST /<package>.<Service>/<Method>`, `content-type: application/json`); service-to-service calls use **gRPC / gRPC-web**. GraphQL is read-only. Existing REST is migrated when touched and the old route is removed. Read JSON with RS-JSON (`from_str_secure` / `parse_secure`). Exceptions are only shapes dictated by someone else's standard (ACME, OAuth/OIDC callbacks, third-party webhooks, health checks, static files, OTLP). When in doubt, use Connect. Source of truth: the link above.
+**日本語**: このリポジトリでは **REST API を新規に作らない**。ブラウザ・`curl` から呼ぶ API は **Connect の単純呼び出し**(`POST /<パッケージ>.<Service>/<Method>`、`content-type: application/json`)、サービス間は **gRPC / gRPC-web**。GraphQL は読み取り専用。既存の REST は触るときに移し、移したら旧経路は消す。JSON は RJSON(`from_str_secure` / `parse_secure`)で読む。例外は相手の規格が形を決めるもの(ACME、OAuth/OIDC のコールバック、第三者の Webhook、ヘルスチェック、静的ファイル、OTLP)のみ。迷ったら Connect。正本は [`runo/API-POLICY.md`](https://github.com/aon-co-jp/runo/blob/main/API-POLICY.md)。
+**English**: This repository **does not add new REST APIs**. APIs called from browsers or `curl` use **Connect unary calls** (`POST /<package>.<Service>/<Method>`, `content-type: application/json`); service-to-service calls use **gRPC / gRPC-web**. GraphQL is read-only. Existing REST is migrated when touched and the old route is removed. Read JSON with RJSON (`from_str_secure` / `parse_secure`). Exceptions are only shapes dictated by someone else's standard (ACME, OAuth/OIDC callbacks, third-party webhooks, health checks, static files, OTLP). When in doubt, use Connect. Source of truth: the link above.
 
 ## 完成まで作り切る方針 / Finish everything policy (2026-11-27)
 **日本語**: 全リポジトリで、**未確認は自動で確認し、未実施は実施し、未了は完成させる**(確認を求めず進める)。使用頻度が低いと判断される機能や、**1から作り直す大規模開発になる内容でも、やめずに最後まで開発・TEST・DEBUGする**(別の方式で済ませない、後回しにしない)。進め方: 調査(英語・日本語の検索とGitHub) → 設計 → 実装 → 実機/実データで確認 → 失敗は原因を直して再試験 → README・CLAUDE・PORTING・POLICY を日英で更新 → push。「できた」と書くのは実測した範囲だけ、確認できなかった所は「未確認」と正直に書く。例外(確認を取る): 元に戻せない削除、秘密の公開、所有者の認証・決済・実機操作が要るもの、利用者のシステム設定の変更。

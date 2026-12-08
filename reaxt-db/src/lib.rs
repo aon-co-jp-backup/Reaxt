@@ -3,7 +3,7 @@
 //! - `Db`: 同期のトレイト(ハンドラは同期の`Fn`)。`DbHandle`に包んでDI(`ctx.get::<DbHandle>()`)で受け取る。
 //! - `AruaruDb`: aruaru-server のGraphQL(`sql`問い合わせ・`execSql`変更)を叩くクライアント(標準ライブラリのみ)。
 //! 管理トークン(`x-admin-token`)はサーバー側の設定で渡す。ブラウザへは出さない。
-use rust_json::{parse_light_secure, quote_json, LightLimits, LightValue};
+use rjson::{parse_light_secure, quote_json, LightLimits, LightValue};
 use std::io::{Read, Write};
 use std::sync::Arc;
 use std::time::Duration;

@@ -4,7 +4,7 @@ use crate::{node, t};
 use reaxt::hydrate::{on_click, on_input};
 use reaxt::react::{StateSetter, VNode};
 use reaxt_actions::{quote_json, Action};
-use rust_json::LightValue;
+use rjson::LightValue;
 use std::collections::BTreeMap;
 
 pub struct AdmIn {
@@ -136,7 +136,7 @@ fn btn(set: &StateSetter<Ops>, o: &Ops, op: &'static str, label: &str) -> VNode 
 
 /// JSON文字列を汎用表示にする(オブジェクトの配列=表、オブジェクト=キー値カード、他=整形文字列)。
 pub fn json_view(raw: &str) -> VNode {
-    let v = match rust_json::parse_light_secure(raw, &rust_json::LightLimits::small()) {
+    let v = match rjson::parse_light_secure(raw, &rjson::LightLimits::small()) {
         Ok(v) => v,
         Err(_) => return VNode::element("pre").child(t(raw.to_string())).build(),
     };

@@ -1,10 +1,10 @@
 //! aruaru-admin Web の Reaxt 版(移植の実験)。枠・状態表示・ダッシュボード・コミット履歴・ブランチ。
 //! 元は React+TypeScript+Tailwind。ここはRustのみ。データはServer Action経由でaruaru-serverのGraphQLへ。
-//! JSONはRS-JSONの`light`(依存ゼロ、serde/serde_json無し)で読み書きする。
+//! JSONはRJSONの`light`(依存ゼロ、serde/serde_json無し)で読み書きする。
 use reaxt::hydrate::on_click;
 use reaxt::react::{use_state, StateSetter, VNode};
 use reaxt_actions::{quote_json, Action};
-use rust_json::LightValue;
+use rjson::LightValue;
 pub mod ops;
 use std::cell::RefCell;
 
@@ -63,9 +63,9 @@ fn s(v: &LightValue, k: &str) -> String {
     v.get(k).and_then(|x| x.as_str()).unwrap_or_default().to_string()
 }
 
-/// GraphQL応答のJSON(RS-JSONで上限つき読み込み)から画面用の状態を作る。
+/// GraphQL応答のJSON(RJSONで上限つき読み込み)から画面用の状態を作る。
 pub fn parse_snap(body: &str) -> Result<Snap, String> {
-    let r = rust_json::parse_light_secure(body, &rust_json::LightLimits::small()).map_err(|e| e.to_string())?;
+    let r = rjson::parse_light_secure(body, &rjson::LightLimits::small()).map_err(|e| e.to_string())?;
     let d = r.get("data").filter(|d| d.as_object().is_some()).ok_or("data がありません")?;
     let branches = d.get("branches").and_then(|x| x.as_array()).unwrap_or_default().iter().map(|b| Branch { name: s(b, "name"), head: s(b, "headCommitId"), current: b.get("isCurrent").and_then(|x| x.as_bool()).unwrap_or(false) }).collect();
     let commits = d.get("log").and_then(|x| x.as_array()).unwrap_or_default().iter().map(|c| Commit { short: s(c, "shortId"), author: s(c, "author"), message: s(c, "message"), timestamp: s(c, "timestamp") }).collect();

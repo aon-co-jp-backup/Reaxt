@@ -1,7 +1,7 @@
 //! バックエンド層(Nest.js相当): DIコンテナ・ガード・モジュール・Connect単純呼び出し。
 //!
 //! API方針(REST全廃): メソッドは `POST /<パッケージ.Service>/<Method>`、本文はJSON(Connect unary)。
-//! 本文のJSONの読み書きは呼び出し側(RS-JSONの`from_str_secure`等)に任せ、ここは文字列で受け渡す
+//! 本文のJSONの読み書きは呼び出し側(RJSONの`from_str_secure`等)に任せ、ここは文字列で受け渡す
 //! (コアを依存ゼロに保つため)。上限は`MAX_BODY`で必ず掛ける。
 use std::any::{Any, TypeId};
 use std::collections::HashMap;

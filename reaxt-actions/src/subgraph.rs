@@ -5,7 +5,7 @@
 //! 戻り値はJSONスカラーなので下位の選択は不要。認証・`x-reaxt`ヘッダーはRouter側のヘッダー伝播で付ける。
 use crate::GqlType;
 use reaxt::app::{App, Gateway, Request, Response};
-use rust_json::{parse_light_secure, quote_json, LightLimits, LightValue};
+use rjson::{parse_light_secure, quote_json, LightLimits, LightValue};
 use std::sync::{Arc, Mutex};
 
 /// 型付きで公開するアクションの記録(`ModuleActions::action` / `entity` が登録する)。

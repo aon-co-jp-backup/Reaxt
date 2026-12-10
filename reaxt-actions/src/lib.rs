@@ -314,6 +314,16 @@ impl Wire for String {
         GqlType::Str
     }
 }
+/// 任意のJSON値をそのまま受け渡す(型を決められない値。例: 変換元が受け取った値をそのまま返すだけのもの)。
+/// GraphQLには `JSON` スカラーとして見せる。`Option<LightValue>` では JSON の null が `None` になる。
+impl Wire for LightValue {
+    fn to_wire(&self) -> String {
+        self.to_json()
+    }
+    fn from_wire(v: &LightValue) -> Result<Self, String> {
+        Ok(v.clone())
+    }
+}
 impl<T: Wire> Wire for Vec<T> {
     fn to_wire(&self) -> String {
         format!("[{}]", self.iter().map(Wire::to_wire).collect::<Vec<_>>().join(","))
@@ -468,6 +478,17 @@ impl Client for LocalClient<'_> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn light_value_passes_any_json_through() {
+        for src in ["5", "\"x\"", "[1,true,null]", "{\"a\":{\"b\":1.5}}"] {
+            let v = rjson::parse_light(src).unwrap();
+            let w = <LightValue as Wire>::from_wire(&v).unwrap();
+            assert_eq!(w.to_wire(), src);
+        }
+        let none = <Option<LightValue> as Wire>::from_wire(&rjson::parse_light("null").unwrap()).unwrap();
+        assert!(none.is_none());
+    }
+
     use super::*;
     use reaxt::app::App;
     use std::cell::RefCell;

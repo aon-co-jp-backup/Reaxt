@@ -283,7 +283,26 @@ fn code(status: u16) -> &'static str {
         405 | 413 => "failed_precondition",
         429 => "resource_exhausted",
         504 => "deadline_exceeded",
+        // Connect's code <-> HTTP table: 408 / 409 / 499 / 501 / 502 / 503 have their own codes
+        408 => "deadline_exceeded",
+        409 => "aborted",
+        499 => "canceled",
+        501 => "unimplemented",
+        502 | 503 => "unavailable",
+        // any other 4xx has no Connect code of its own: "unknown" (not "internal", which means a server bug)
+        400..=499 => "unknown",
         _ => "internal",
+    }
+}
+
+#[cfg(test)]
+mod code_tests {
+    #[test]
+    fn statuses_map_to_connect_codes() {
+        for (s, c) in [(400, "invalid_argument"), (409, "aborted"), (410, "unknown"), (418, "unknown"), (422, "unknown"),
+                       (500, "internal"), (501, "unimplemented"), (503, "unavailable"), (499, "canceled")] {
+            assert_eq!(super::code(s), c, "{s}");
+        }
     }
 }
 

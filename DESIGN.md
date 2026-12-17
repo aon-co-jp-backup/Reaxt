@@ -10,7 +10,7 @@ RS-React(仮想DOM・diff・hooks、既存)・RHTML・RCSS。
 |---|---|---|
 | React | コンポーネント・hooks・仮想DOM | RS-React をそのまま利用 |
 | Next.js | ファイル規約ルーティング、ルート単位の描画方式、Server Actions | `pages/`規約(実装済)、`RenderMode`、Actions は Connect 呼び出しへ |
-| Nuxt | routeRules、自動import、Islands | `RenderMode::Islands`、ルート別設定表 |
+| route-based rendering | routeRules、自動import、Islands | `RenderMode::Islands`、ルート別設定表 |
 | Nest.js | モジュール/DI/ガード/デコレータ的構造 | `module`単位の型付きDI、ガードはミドルウェア(RPoem) |
 | (共通) | データ取得とキャッシュ | RPoem の型駆動API+キャッシュ |
 
@@ -38,7 +38,7 @@ JSON は RJSON(`from_str_secure`)。
 
 ## 実装状況の追記(2026-11-18)
 - Nest相当: `backend.rs` — DIコンテナ(型キー)・ガード(モジュール/全体)・Module・Connect単純呼び出し(`POST /pkg.Service/Method`、本文上限1MiB、エラーはConnectのコード名のJSON)。
-- Nuxt相当: `App::route_rule(接頭辞, RouteRule)` — 描画方式の上書き・任意ヘッダ・cache-control。
+- route-based rendering相当: `App::route_rule(接頭辞, RouteRule)` — 描画方式の上書き・任意ヘッダ・cache-control。
 - Next相当: `pages/`規約・SSR。React相当: `src/react/`(旧RS-React)。
 - RPoem上で GET(ページ)/POST(Connect)とも実サーバーで確認済み(28+3テスト)。
 - 段階2(済): ハイドレーション。`hydrate.rs`(Domトレイト・Patch適用・SSR DOMの採用/不一致時の作り直し・イベント委譲`data-rx-click`・Runtime)をネイティブでテスト(3件)、`wasm.rs`(web-sys)で実ブラウザ確認(SSR DOM採用・ボタン非再生成・クリックで更新・コンソールエラー0・wasm 130KB)。デモは`examples/counter`(`serve`バイナリ)、`App::asset`でboot.js/wasmを配信。

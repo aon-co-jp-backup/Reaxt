@@ -11,9 +11,11 @@ pub mod server;
 pub mod ssr;
 pub mod stream;
 
-/// ルートごとの描画方式(Nextのroute segment config / NuxtのrouteRulesに相当)。
+/// ルートごとの描画方式。Auto は静的 HTML を基本にし、操作属性に応じて WASM を選ぶ。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RenderMode {
+    /// Infer server HTML, hydration or islands from the rendered page.
+    Auto,
     /// サーバーでHTML生成のみ(JS/WASM無し)
     Ssr,
     /// サーバーで生成+WASMでハイドレーション

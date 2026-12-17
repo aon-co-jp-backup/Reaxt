@@ -1,4 +1,4 @@
-//! ルート表(Next風のファイル規約)+routeRules(Nuxt風)+バックエンド(Nest風)を1つにまとめる。
+//! ルート表、描画ポリシー、バックエンドを1つにまとめる。
 //! ページは`Fn(&Params)->VNode`(サーバー/WASM共通の純関数)。
 use crate::backend::{Backend, Module};
 use crate::react::VNode;
@@ -20,7 +20,7 @@ pub struct Response {
     pub streaming: Option<crate::stream::AsyncStream>,
 }
 
-/// Nuxtの`routeRules`相当: パス接頭辞ごとの上書き。`/`終わりでなければ完全一致または`/`区切りの接頭辞。
+/// パス接頭辞ごとの描画・キャッシュ上書き。`/`終わりでなければ完全一致または`/`区切りの接頭辞。
 #[derive(Default, Clone)]
 pub struct RouteRule {
     pub mode: Option<RenderMode>,
@@ -359,7 +359,14 @@ impl App {
         format!("{{\"version\":1,\"actions\":[{}]}}", items.join(","))
     }
 
-    fn document(&self, mode: RenderMode, tree: &VNode) -> String {
+    fn document(&self, requested_mode: RenderMode, tree: &VNode) -> String {
+        let rendered = ssr::render(tree);
+        let mode = match requested_mode {
+            RenderMode::Auto if rendered.contains("data-rx-island=") => RenderMode::Islands,
+            RenderMode::Auto if rendered.contains("data-rx-click=") || rendered.contains("data-rx-input=") || rendered.contains("data-rx-submit=") => RenderMode::SsrHydrate,
+            RenderMode::Auto => RenderMode::Ssr,
+            explicit => explicit,
+        };
         let mut t = String::new();
         ssr::escape(&self.title, &mut t);
         // Ssr=JS/WASM無し。それ以外はハイドレーション用の読み込み口(実体は段階2で生成)
@@ -369,7 +376,7 @@ impl App {
         };
         let body = match mode {
             RenderMode::Csr => "<div id=\"reaxt-root\"></div>".to_string(),
-            _ => format!("<div id=\"reaxt-root\">{}</div>", ssr::render(tree)),
+            _ => format!("<div id=\"reaxt-root\">{rendered}</div>"),
         };
         let head = &self.head;
         format!(
@@ -404,6 +411,9 @@ mod tests {
                 VNode::element("b").child(VNode::text(p[0].1.clone())).build()
             })
             .page("about.rs", RenderMode::Csr, |_| VNode::element("i").build())
+            .page("automatic.rs", RenderMode::Auto, |_| VNode::element("button").attr("data-rx-click", "go").child(VNode::text("go")).build())
+            .page("automatic-static.rs", RenderMode::Auto, |_| VNode::element("p").child(VNode::text("read only")).build())
+            .page("automatic-island.rs", RenderMode::Auto, |_| VNode::element("div").attr("data-rx-island", "Counter").build())
             .page("admin/index.rs", RenderMode::Ssr, |_| VNode::element("i").build())
             .route_rule("/admin", RouteRule::default().header("x-robots-tag", "noindex").cache(0))
             .route_rule("/users", RouteRule::default().mode(RenderMode::Ssr).cache(60))
@@ -422,6 +432,12 @@ mod tests {
         assert!(r.body.contains("<title>T&lt;</title>"));
         assert!(app.handle("/about").body.contains("<div id=\"reaxt-root\"></div>"));
         assert!(!app.handle("/x").body.contains("boot.js"));
+        let hydrated = app.handle("/automatic").body;
+        assert!(hydrated.contains("data-reaxt-mode=\"SsrHydrate\"") && hydrated.contains("boot.js"));
+        let static_page = app.handle("/automatic-static").body;
+        assert!(static_page.contains("data-reaxt-mode=\"Ssr\"") && !static_page.contains("boot.js"));
+        let island = app.handle("/automatic-island").body;
+        assert!(island.contains("data-reaxt-mode=\"Islands\"") && island.contains("boot.js"));
         assert_eq!(app.handle("/a/b/c").status, 404);
     }
 

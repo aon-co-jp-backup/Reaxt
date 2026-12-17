@@ -2,9 +2,15 @@
 
 # Reaxt
 
-Rust だけで書くフロント+バックエンド統合の枠組み(React / Next.js / Nuxt / Nest.js の良い所を研究して統合する構想)。
+Rust だけで書くフロント+バックエンド統合の枠組み(React / Next.js / Nest.js の良い所を研究して統合する構想)。
 RPoem と SET で使う。設計は [DESIGN.md](DESIGN.md)。ルート規約・SSR・ハイドレーション・Islands・Server Actions・フォームまで実装済み(実例=aruaru-admin全10画面)。
 引き継ぎは [PORTING.md](PORTING.md)、開発ルールは [CLAUDE.md](CLAUDE.md)。
+
+## Runtime selection
+
+`RenderMode::Auto` renders HTML first, then selects plain SSR for pages without interactive markers, hydration for event-marked pages, and islands for pages containing island markers. Explicit per-route modes still take precedence. The native host uses RPoem with Hyper and Tokio; browser interactivity is handled by the Rust WASM build. Static assets are served by the host, while pages requiring request-specific data continue through server rendering. RHTML, RCSS, RJavaScript, RTypeScript and RBootStrap remain runtime-neutral inputs and can be composed for either output path.
+
+`RenderMode::Auto` はHTMLを先に描画し、操作属性のないページはSSR、イベント属性があるページはHydration、Island属性があるページはIslandsを選びます。ルートで明示したモードは優先されます。ネイティブのホストはRPoem/Hyper/Tokioを使い、ブラウザーの対話処理はRust WASMで動かします。静的アセットはホストから配信し、リクエスト固有データが必要なページはサーバー描画します。RHTML、RCSS、RJavaScript、RTypeScript、RBootStrapは実行環境に依存しない入力として、どちらの経路にも組み合わせます。
 
 ## はじめかた
 
@@ -935,8 +941,8 @@ Situação: um framework de front e back escrito apenas em Rust. Recentemente os
 
 <!-- directive-20261125-1130 -->
 ## 2026-11-25 指示(11:30 まで確認不要) / Directive (no confirmation until 11:30)
-**日本語**: 2026-11-25 11:30 まで、未了は確認なしで完成まで自動で進める。需要が少ない・必要性が低いと判断される、あるいは1から大規模に作り直す必要があっても、別の方式で済ませず、正面から作り直す。同時に開発する対象: COBOL_to・Java_to・RFastAPI・2RFastAPI(他の言語・フレームワークから RFastAPI 互換へ。Node.js・TypeScript は例外的に選べ、選ばない選択も可能)・RMojo・RPoRea(RPoem と Reaxt の統合)・2RPoRea(他の言語・フレームワークから RPoRea へ)・Reaxt(React+Next.js+Nuxt.js+Nest.js の統合)。1つ変えたら他を確認し、README・CLAUDE・PORTING・POLICY を日英で同じ日に更新する。
-**English**: Until 2026-11-25 11:30, carry unfinished work through to completion automatically without asking. Even if demand looks low or a large from-scratch rewrite is needed, do not substitute another approach; do the real work. Developed together: COBOL_to, Java_to, RFastAPI, 2RFastAPI (converts other languages and frameworks to RFastAPI-compatible code; Node.js and TypeScript are an optional exception and choosing neither is allowed), RMojo, RPoRea (RPoem and Reaxt integrated), 2RPoRea (converts other languages and frameworks to RPoRea) and Reaxt (React + Next.js + Nuxt.js + Nest.js integrated). When one changes, check the others and update README, CLAUDE, PORTING and POLICY in Japanese and English the same day.
+**日本語**: 2026-11-25 11:30 まで、未了は確認なしで完成まで自動で進める。需要が少ない・必要性が低いと判断される、あるいは1から大規模に作り直す必要があっても、別の方式で済ませず、正面から作り直す。同時に開発する対象: COBOL_to・Java_to・RFastAPI・2RFastAPI(他の言語・フレームワークから RFastAPI 互換へ。Node.js・TypeScript は例外的に選べ、選ばない選択も可能)・RMojo・RPoRea(RPoem と Reaxt の統合)・2RPoRea(他の言語・フレームワークから RPoRea へ)・Reaxt(React+Next.js+route-based rendering+Nest.js の統合)。1つ変えたら他を確認し、README・CLAUDE・PORTING・POLICY を日英で同じ日に更新する。
+**English**: Until 2026-11-25 11:30, carry unfinished work through to completion automatically without asking. Even if demand looks low or a large from-scratch rewrite is needed, do not substitute another approach; do the real work. Developed together: COBOL_to, Java_to, RFastAPI, 2RFastAPI (converts other languages and frameworks to RFastAPI-compatible code; Node.js and TypeScript are an optional exception and choosing neither is allowed), RMojo, RPoRea (RPoem and Reaxt integrated), 2RPoRea (converts other languages and frameworks to RPoRea) and Reaxt (React + Next.js + route-based rendering + Nest.js integrated). When one changes, check the others and update README, CLAUDE, PORTING and POLICY in Japanese and English the same day.
 
 <!-- directive-20261125-mojo -->
 ## 2026-11-25 追記: RFastAPI は Mojo から使えること / Addendum: RFastAPI must be usable from Mojo
@@ -991,14 +997,22 @@ Situação: um framework de front e back escrito apenas em Rust. Recentemente os
 - pl2pl の `--backend rporea` が、Reaxt の App(画面は SSR でプログラム一覧、呼び出しは Connect 形式)を RPoRea で起動するコードを出すようになった(以前は RPoem 版と同じだった)。64KiB 上限、30秒で 504、`application/json` 以外は 400、待ち受けは 127.0.0.1。依存の場所は `RPOREA_DIR`(既定 `../RPoRea`、隣に Reaxt と RPoem が必要)。
 - `--frontend none` の rpoem/rporea がビルドできない不具合を修正。
 - Reaxt は 504 のエラーコードを `deadline_exceeded` にした(試験61件成功)。
-- 確認(WSL): C・C++・Fortran・COBOL・混在×rporea(画面あり/なし)と C×rpoem(なし)でビルド・整形・200・404・413、混在で 504。
+- 確認(WSL): C・C++ ・Fortran・COBOL・混在×rporea(画面あり/なし)と C×rpoem(なし)でビルド・整形・200・404・413、混在で 504。
 - 未了: `rust-wasm` の画面は WASM ではなく素の JavaScript。2RPoRea の出力の再試験。
 
 **English**
 - pl2pl `--backend rporea` now emits a Reaxt App (SSR page listing programs, Connect-style call) served by RPoRea; before, it was identical to the RPoem output. 64 KiB limit, 504 after 30 s, 400 for non-JSON content types, binds to 127.0.0.1. Dependency location: `RPOREA_DIR` (default `../RPoRea`, with Reaxt and RPoem beside it).
 - Fixed rpoem/rporea builds failing with `--frontend none`.
 - Reaxt now maps 504 to the `deadline_exceeded` code (61 tests pass).
-- Verified on WSL: C, C++, Fortran, COBOL and mixed with rporea (with and without a page) and C with rpoem (no page): build, formatting, 200, 404, 413; 504 on mixed.
+- Verified on WSL: C, C++ , Fortran, COBOL and mixed with rporea (with and without a page) and C with rpoem (no page): build, formatting, 200, 404, 413; 504 on mixed.
 - Open: the `rust-wasm` page is plain JavaScript, not WASM; 2RPoRea outputs need retesting.
 
 **再開メッセージ / Resume message**: 前の続きです。`F:\runo\PORTING.md` の末尾を読み、2RPoRea の Reaxt 出力の実行確認と rust-wasm 画面の WASM 化を 2026-12-03 21:00 まで確認なしで進めてください。 / Continuing: read the end of `F:\runo\PORTING.md`, then verify 2RPoRea's Reaxt output by running it and work on a real WASM page, until 2026-12-03 21:00.
+
+## Automatic web runtime policy
+
+Reaxt `RenderMode::Auto` renders the page once, keeps non-interactive pages as HTML without loading the browser runtime, and selects hydration or islands when the serialized output contains the corresponding event or island markers. Explicit route modes win. RPoem supplies the native Hyper + Tokio host; browser interaction is served by the Rust WASM bundle. Static files are served directly, while request-dependent data remains server-rendered.
+
+## Web runtime policy / Web実行方式
+
+Reaxtの`RenderMode::Auto`はページを一度描画し、対話属性のないページはブラウザー実行コードなしのHTMLとして返します。出力にイベント属性またはIsland属性がある場合はHydrationまたはIslandsを選びます。ルートの明示設定を優先します。ネイティブのホストにはRPoem/Hyper/Tokio、ブラウザーの対話処理にはRust WASMを使います。静的ファイルは直接配信し、リクエストごとのデータはサーバーで描画します。

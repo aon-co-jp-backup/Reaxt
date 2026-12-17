@@ -1014,3 +1014,11 @@ Reaxt `RenderMode::Auto` renders the page once, keeps non-interactive pages as H
 ## Web runtime policy / Web実行方式
 
 Reaxtの`RenderMode::Auto`はページを一度描画し、対話属性のないページはブラウザー実行コードなしのHTMLとして返します。出力にイベント属性またはIsland属性がある場合はHydrationまたはIslandsを選びます。ルートの明示設定を優先します。ネイティブのホストにはRPoem/Hyper/Tokio、ブラウザーの対話処理にはRust WASMを使います。静的ファイルは直接配信し、リクエストごとのデータはサーバーで描画します。
+
+## Compatibility check / 互換性の確認
+
+Exercise `RenderMode::Auto` with plain HTML, an event marker and an island marker. Expect HTML alone, hydration and islands respectively.
+
+`RenderMode::Auto` で通常の HTML、イベント属性、Island 属性を試し、順に HTML のみ、Hydration、Islands が選ばれることを確認します。
+
+[PORTING.md](PORTING.md) · [POLICY.md](POLICY.md) · [AGENTS.md](AGENTS.md)

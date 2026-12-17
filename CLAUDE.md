@@ -1117,3 +1117,11 @@ Status: a Rust-only front-end and back-end framework. Recently the Wire (typed d
 - Open: the `rust-wasm` page is plain JavaScript, not WASM; 2RPoRea outputs need retesting.
 
 **再開メッセージ / Resume message**: 前の続きです。`F:\runo\PORTING.md` の末尾を読み、2RPoRea の Reaxt 出力の実行確認と rust-wasm 画面の WASM 化を 2026-12-03 21:00 まで確認なしで進めてください。 / Continuing: read the end of `F:\runo\PORTING.md`, then verify 2RPoRea's Reaxt output by running it and work on a real WASM page, until 2026-12-03 21:00.
+
+## Reaxt — shared review / 共通レビュー
+
+Preserve explicit route modes and verify a single render per automatic selection.
+
+ルートの明示設定を維持し、自動選択時の描画が1回で済むことを確認します。
+
+Use the checks in [AGENTS.md](AGENTS.md) for Claude, ChatGPT and Codex. / Claude、ChatGPT、Codex で同じ確認手順を使います。

@@ -1060,3 +1060,15 @@ Exercise `RenderMode::Auto` with plain HTML, an event marker and an island marke
 `RenderMode::Auto` で通常の HTML、イベント属性、Island 属性を試し、順に HTML のみ、Hydration、Islands が選ばれることを確認します。
 
 Record the revision, environment, expected and actual results. / 対象コミット、環境、期待値、実測値を記録します。
+
+## Reaxt — proposed migration trial / 移行試験案
+
+Use existing `route_from_path`, `RenderMode::Auto` and `src/react/signals.rs` as the baseline. A drag handle can update a local signal on pointer movement and submit one final position on release.
+
+Count dependent effect runs and verify that an unrelated signal causes none.
+
+既存の `route_from_path`、`RenderMode::Auto`、`src/react/signals.rs` を基盤にします。ドラッグ中はローカルの Signal を更新し、指を離した時点で確定位置を1回送る設計です。
+
+依存する副作用の実行回数を数え、無関係な Signal では再実行されないことを確認します。
+
+[Reaxt](HYBRID.md) · [Rnpm](https://github.com/aon-co-jp/Rnpm)

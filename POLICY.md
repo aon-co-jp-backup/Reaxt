@@ -798,3 +798,13 @@ Reaxtの`RenderMode::Auto`はページを一度描画し、対話属性のない
 Preserve explicit route modes and verify a single render per automatic selection.
 
 ルートの明示設定を維持し、自動選択時の描画が1回で済むことを確認します。
+
+## Reaxt — design review / 設計審査
+
+Count dependent effect runs and verify that an unrelated signal causes none.
+
+依存する副作用の実行回数を数え、無関係な Signal では再実行されないことを確認します。
+
+Use one versionless Cosmo graph with trusted operations or generated ConnectRPC. No REST. Before subgraph or Protobuf deployment, run `wgc subgraph check` in CI. Deprecate fields and verify zero usage before removal.
+
+通信には Cosmo の単一グラフと許可済み操作または生成した ConnectRPC を使い、REST と版別経路は設けません。サブグラフや Protobuf の配備前に CI で `wgc subgraph check` を実行します。項目は非推奨化し、利用ゼロを確認してから削除します。

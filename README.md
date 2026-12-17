@@ -1024,3 +1024,11 @@ Exercise `RenderMode::Auto` with plain HTML, an event marker and an island marke
 `RenderMode::Auto` で通常の HTML、イベント属性、Island 属性を試し、順に HTML のみ、Hydration、Islands が選ばれることを確認します。
 
 [PORTING.md](PORTING.md) · [POLICY.md](POLICY.md) · [AGENTS.md](AGENTS.md)
+
+## Design proposal / 設計案
+
+Use existing `route_from_path`, `RenderMode::Auto` and `src/react/signals.rs` as the baseline. A drag handle can update a local signal on pointer movement and submit one final position on release.
+
+既存の `route_from_path`、`RenderMode::Auto`、`src/react/signals.rs` を基盤にします。ドラッグ中はローカルの Signal を更新し、指を離した時点で確定位置を1回送る設計です。
+
+[Reaxt](HYBRID.md) · [Rnpm](https://github.com/aon-co-jp/Rnpm)

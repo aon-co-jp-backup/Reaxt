@@ -23,3 +23,11 @@ Count dependent effect runs and verify that an unrelated signal causes none.
 Check [PORTING.md](PORTING.md) and [POLICY.md](POLICY.md). Keep proposals separate from measured results. / 設計案と実測結果を区別します。 Maintain existing README translations together. / 既存の各言語版 README を同期します。
 
 [Reaxt](HYBRID.md) · [Rnpm](https://github.com/aon-co-jp/Rnpm)
+
+## Open choice / 未決の選択肢
+
+Compare a single approach with a hybrid and selective reuse. Explain the added maintenance cost for solo and team projects. Keep the following trial provisional. / 単独採用、併用、長所だけを取り入れる案を比較し、個人・チーム別に保守負担を示します。以下は未決の試行案です。
+
+Start with Auto and explicit overrides. Compare p95 input delay and startup bytes before moving a control to WASM.
+
+Auto を基本に明示指定を残し、入力遅延の95パーセンタイルと初期転送量を比較して部品ごとに WASM 化を判断します。

@@ -1072,3 +1072,17 @@ Count dependent effect runs and verify that an unrelated signal causes none.
 依存する副作用の実行回数を数え、無関係な Signal では再実行されないことを確認します。
 
 [Reaxt](HYBRID.md) · [Rnpm](https://github.com/aon-co-jp/Rnpm)
+
+## Open choice / 未決の選択肢
+
+SSR minimizes startup work but a remote drag can lag. WASM islands keep input local at the cost of download and hydration.
+
+SSR は初期処理が軽い一方、ドラッグのたびに通信すると遅れます。WASM Island は操作を端末内で処理できますが、転送と起動の負担が増えます。
+
+**Trial proposal / 試行案**
+
+Start with Auto and explicit overrides. Compare p95 input delay and startup bytes before moving a control to WASM.
+
+Auto を基本に明示指定を残し、入力遅延の95パーセンタイルと初期転送量を比較して部品ごとに WASM 化を判断します。
+
+Record the baseline, identical input, observed difference and reversal condition. / 基準構成、共通入力、実測差、元に戻す条件を記録します。

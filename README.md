@@ -1044,3 +1044,9 @@ SSR は初期処理が軽い一方、ドラッグのたびに通信すると遅�
 Start with Auto and explicit overrides. Compare p95 input delay and startup bytes before moving a control to WASM.
 
 Auto を基本に明示指定を残し、入力遅延の95パーセンタイルと初期転送量を比較して部品ごとに WASM 化を判断します。
+
+## VPS · aruaru-db
+
+VPS の通常運用では aruaru-db だけを使います。MongoDB は接続確認用に設定済みで、通常は停止しています。二重書き込みは無効です。
+
+The VPS uses aruaru-db alone. MongoDB is configured for connection tests and stays stopped during normal operation. Dual writes are disabled.

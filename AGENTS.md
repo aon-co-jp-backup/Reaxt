@@ -13,3 +13,13 @@ Preserve explicit route modes and verify a single render per automatic selection
 ルートの明示設定を維持し、自動選択時の描画が1回で済むことを確認します。
 
 Keep API changes backward compatible and versionless. Do not introduce REST. Report checks run and checks skipped. Keep existing translations aligned. Ask before adding README.japan.md.
+
+## Reaxt — proposal review / 設計案の確認
+
+Count dependent effect runs and verify that an unrelated signal causes none.
+
+依存する副作用の実行回数を数え、無関係な Signal では再実行されないことを確認します。
+
+Check [PORTING.md](PORTING.md) and [POLICY.md](POLICY.md). Keep proposals separate from measured results. / 設計案と実測結果を区別します。 Maintain existing README translations together. / 既存の各言語版 README を同期します。
+
+[Reaxt](HYBRID.md) · [Rnpm](https://github.com/aon-co-jp/Rnpm)

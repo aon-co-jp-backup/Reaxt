@@ -808,3 +808,11 @@ Count dependent effect runs and verify that an unrelated signal causes none.
 Use one versionless Cosmo graph with trusted operations or generated ConnectRPC. No REST. Before subgraph or Protobuf deployment, run `wgc subgraph check` in CI. Deprecate fields and verify zero usage before removal.
 
 通信には Cosmo の単一グラフと許可済み操作または生成した ConnectRPC を使い、REST と版別経路は設けません。サブグラフや Protobuf の配備前に CI で `wgc subgraph check` を実行します。項目は非推奨化し、利用ゼロを確認してから削除します。
+
+## Open choice / 未決の選択肢
+
+SSR minimizes startup work but a remote drag can lag. WASM islands keep input local at the cost of download and hydration.
+
+SSR は初期処理が軽い一方、ドラッグのたびに通信すると遅れます。WASM Island は操作を端末内で処理できますが、転送と起動の負担が増えます。
+
+Keep the current default until the trial in PORTING.md records benefits, costs and a rollback path. / PORTING.md の試行で利点、費用、戻し方を記録するまでは現行の既定値を維持します。

@@ -38,3 +38,15 @@ Rust マクロと単一ファイル形式、スコープ付き RCSS とビルド
 ## References / 参考資料
 
 [Leptos islands](https://book.leptos.dev/islands.html) · [WunderGraph ConnectRPC](https://github.com/wundergraph/connectrpc-tutorial) · [OWASP sessions](https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html) · [OWASP CSRF](https://cheatsheetseries.owasp.org/cheatsheets/Cross-Site_Request_Forgery_Prevention_Cheat_Sheet.html)
+
+## Open choice / 未決の選択肢
+
+SSR minimizes startup work but a remote drag can lag. WASM islands keep input local at the cost of download and hydration.
+
+SSR は初期処理が軽い一方、ドラッグのたびに通信すると遅れます。WASM Island は操作を端末内で処理できますが、転送と起動の負担が増えます。
+
+**Trial proposal / 試行案**
+
+Start with Auto and explicit overrides. Compare p95 input delay and startup bytes before moving a control to WASM.
+
+Auto を基本に明示指定を残し、入力遅延の95パーセンタイルと初期転送量を比較して部品ごとに WASM 化を判断します。

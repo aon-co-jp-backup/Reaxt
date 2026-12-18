@@ -43,7 +43,6 @@ impl<'a> ElementLike for ElementRef<'a> {
         self.0.attr("id")
     }
 }
-
 /// `rhtml5::Document`全体を、`stylesheet`で解決したインラインstyleを
 /// 埋め込んだ`VNode`列(documentのトップレベル子要素に対応)へ変換する。
 /// コメントノード(`rhtml5::Node::Comment`)はVNodeに対応する型が
@@ -166,12 +165,22 @@ pub fn apply_patch(node: &mut Node, patch: &Patch) {
 /// `render_node`の逆方向の変換に相当)。`render_to_html`からも、
 /// SSR時の初回HTML化のために呼ばれる。
 pub fn vnode_to_node(vnode: &VNode) -> Node {
+    // Resolve the whole tree once so keyed siblings keep distinct hook contexts.
+    const BRIDGE_ROOT: u64 = u64::MAX - 1;
+    let resolved = crate::react::resolve_root(BRIDGE_ROOT, vnode.clone());
+    let node = resolved_to_node(&resolved);
+    crate::react::release_root(BRIDGE_ROOT);
+    node
+}
+
+fn resolved_to_node(vnode: &VNode) -> Node {
     match vnode {
+        VNode::Component(_) => unreachable!("component tree already resolved"),
         VNode::Text(text) => Node::Text(text.clone()),
         VNode::Element(el) => Node::Element(Element {
             tag_name: el.tag.clone(),
             attrs: el.attrs.iter().map(|(name, value)| Attribute { name: name.clone(), value: value.clone() }).collect(),
-            children: el.children.iter().map(vnode_to_node).collect(),
+            children: el.children.iter().map(resolved_to_node).collect(),
         }),
     }
 }
@@ -239,6 +248,15 @@ mod tests {
     use crate::react::diff::{diff, ChildPatch, Patch};
     use rcss3::parse_stylesheet;
     use rhtml5::parse_document;
+
+    #[test]
+    fn bridge_resolves_components_before_serialization() {
+        let tree = VNode::element("div")
+            .child(VNode::component(|s: &String| VNode::text(s.clone()), "<first>".into()))
+            .child(VNode::component(|s: &String| VNode::text(s.clone()), "&second".into()))
+            .build();
+        assert_eq!(render_to_html(&tree), "<div><first>&second</div>");
+    }
 
     #[test]
     fn render_to_html_serializes_a_vnode_tree_including_attributes_and_text() {

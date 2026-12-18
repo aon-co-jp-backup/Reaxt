@@ -130,3 +130,5 @@ mod tests {
         assert!(matches(&rs[0], "/x/y").is_none());
     }
 }
+
+pub mod adaptive;

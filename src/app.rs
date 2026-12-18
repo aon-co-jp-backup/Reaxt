@@ -51,9 +51,18 @@ pub struct Request<'a> {
     pub body: &'a str,
 }
 
+type Guard = Box<dyn Fn(&Request<'_>, &Params) -> bool + Send + Sync>;
+struct Adaptive {
+    page: crate::adaptive::Page,
+    guard: Guard,
+    cached: std::sync::OnceLock<String>,
+}
+
 #[derive(Default)]
 pub struct App {
     pages: Vec<(Route, Page)>,
+    adaptive: std::collections::HashMap<String, Adaptive>,
+
     rules: Vec<(String, RouteRule)>,
     backend: Backend,
     /// 静的アセット(`/_reaxt/boot.js`、wasm等): (パス, content-type, 中身)。
@@ -139,7 +148,43 @@ impl App {
         self
     }
 
-    /// routeRules(接頭辞が長いものが優先)。
+    /// Register page metadata, a server guard and a trusted renderer.
+    pub fn adaptive_page(
+        mut self,
+        file: &str,
+        mut page: crate::adaptive::Page,
+        guard: impl Fn(&Request<'_>, &Params) -> bool + Send + Sync + 'static,
+        render: impl Fn(&Params) -> VNode + Send + Sync + 'static,
+    ) -> Self {
+        let route = crate::route_from_path(file, RenderMode::Auto).expect("invalid page");
+        page.dynamic |= !route.params.is_empty();
+        if !self
+            .assets
+            .iter()
+            .any(|(path, _, _)| path == "/_adaptive/boot.mjs")
+        {
+            self = self.asset(
+                "/_adaptive/boot.mjs",
+                "text/javascript; charset=utf-8",
+                crate::adaptive::LOADER.as_bytes().to_vec(),
+            );
+        }
+        assert!(
+            !self.pages.iter().any(|(r, _)| r.pattern == route.pattern),
+            "duplicate page"
+        );
+        self.adaptive.insert(
+            route.pattern,
+            Adaptive {
+                page,
+                guard: Box::new(guard),
+                cached: Default::default(),
+            },
+        );
+        self.page(file, RenderMode::Auto, render)
+    }
+
+    /// Longest route prefix wins.
     pub fn route_rule(mut self, prefix: &str, rule: RouteRule) -> Self {
         self.rules.push((prefix.to_string(), rule));
         self
@@ -335,6 +380,43 @@ impl App {
         }
         for (route, page) in &self.pages {
             if let Some(params) = matches(route, path) {
+                if let Some(spec) = self.adaptive.get(&route.pattern) {
+                    headers.retain(|(k, _)| !k.eq_ignore_ascii_case("cache-control"));
+                    let allowed = (spec.guard)(req, &params);
+                    let (status, body, cache) = if !allowed {
+                        (403, String::from("Forbidden"), "private, no-store")
+                    } else {
+                        let render = || {
+                            crate::hydrate::reset_islands();
+                            ssr::render(&page(&params))
+                        };
+                        let content = || {
+                            if spec.page.dynamic || spec.page.private {
+                                render()
+                            } else {
+                                spec.cached.get_or_init(render).clone()
+                            }
+                        };
+                        match spec.page.render(allowed, content) {
+                            Ok(output) => (200, output.html, output.cache),
+                            Err(_) => (500, String::from("Invalid page configuration"), "no-store"),
+                        }
+                    };
+                    headers.push(("cache-control".into(), cache.into()));
+                    return Response {
+                        status,
+                        content_type: "text/html; charset=utf-8",
+                        headers,
+                        body: if req.method == "HEAD" {
+                            String::new()
+                        } else {
+                            body
+                        },
+                        bytes: None,
+                        chunks: None,
+                        streaming: None,
+                    };
+                }
                 let mode = rule.and_then(|r| r.mode).unwrap_or(route.mode);
                 crate::hydrate::reset_islands();
                 let tree = page(&params);
@@ -484,5 +566,48 @@ mod tests {
         assert_eq!(app.ws_handle("/chat/lobby?x=1", &WsEvent::Text("hi".into())), Some(vec![WsOut::Send("lobby: hi".into())]));
         assert_eq!(app.ws_handle("/chat/a", &WsEvent::Text("bye".into())), Some(vec![WsOut::Send("bye".into()), WsOut::Close]));
         assert_eq!(app.ws_handle("/nope", &WsEvent::Open), None);
+    }
+}
+
+#[cfg(test)]
+mod adaptive_tests {
+    use super::*;
+    use crate::adaptive::Page as Spec;
+    #[test]
+    fn reject_before_render_and_cache_only_public_static_pages() {
+        use std::sync::{
+            atomic::{AtomicUsize, Ordering},
+            Arc,
+        };
+        let count = Arc::new(AtomicUsize::new(0));
+        let hits = count.clone();
+        let mut private = Spec::new("private");
+        private.private = true;
+        let app = App::new("site")
+            .adaptive_page("member.rs", private, |_, _| false, |_| {
+                panic!("must not render")
+            })
+            .adaptive_page("news.rs", Spec::new("news"), |_, _| true, move |_| {
+                hits.fetch_add(1, Ordering::SeqCst);
+                VNode::text("hello")
+            })
+            .adaptive_page(
+                "item/[id].rs",
+                Spec::new("item"),
+                |_, _| true,
+                |p| VNode::text(p[0].1.clone()),
+            )
+            .finish();
+        assert_eq!(app.handle("/member").status, 403);
+        let loader = app.handle("/_adaptive/boot.mjs");
+        assert_eq!(loader.status, 200);
+        let loader = String::from_utf8(loader.bytes.expect("registered loader asset")).unwrap();
+        assert!(loader.contains("WebAssembly.validate"));
+        for _ in 0..2 {
+            assert_eq!(app.handle("/news").status, 200);
+        }
+        assert_eq!(count.load(Ordering::SeqCst), 1);
+        assert!(app.handle("/item/first").body.contains("first"));
+        assert!(app.handle("/item/second").body.contains("second"));
     }
 }

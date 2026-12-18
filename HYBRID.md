@@ -37,7 +37,7 @@ Rust マクロと単一ファイル形式、スコープ付き RCSS とビルド
 
 ## References / 参考資料
 
-[Leptos islands](https://book.leptos.dev/islands.html) · [WunderGraph ConnectRPC](https://github.com/wundergraph/connectrpc-tutorial) · [OWASP sessions](https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html) · [OWASP CSRF](https://cheatsheetseries.owasp.org/cheatsheets/Cross-Site_Request_Forgery_Prevention_Cheat_Sheet.html)
+[Next.js Server and Client Components](https://nextjs.org/docs/app/getting-started/server-and-client-components) · [Nuxt rendering modes](https://learn.nuxt.com/en/concepts/rendering-modes) · [Leptos islands](https://book.leptos.dev/islands.html) · [WunderGraph ConnectRPC](https://github.com/wundergraph/connectrpc-tutorial) · [OWASP sessions](https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html) · [OWASP CSRF](https://cheatsheetseries.owasp.org/cheatsheets/Cross-Site_Request_Forgery_Prevention_Cheat_Sheet.html)
 
 ## Open choice / 未決の選択肢
 

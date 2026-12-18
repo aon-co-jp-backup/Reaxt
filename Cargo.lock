@@ -1576,7 +1576,7 @@ dependencies = [
 
 [[package]]
 name = "open-runo-db"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "async-trait",
  "chrono",
@@ -2385,7 +2385,7 @@ source = "git+https://github.com/aon-co-jp/RCSS#232d727da906dd14b4f920fb21cabe8e
 
 [[package]]
 name = "reaxt"
-version = "0.1.3"
+version = "0.1.4"
 dependencies = [
  "rcss3",
  "rhtml5",

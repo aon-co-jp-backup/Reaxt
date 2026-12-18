@@ -1074,3 +1074,17 @@ await desktop.saveDraft({ id: "draft-42" });
 ~~~
 
 ブリッジの試験は node --test tests/tauri.test.mjs で実行します。Tauri のないブラウザーでは利用不可エラーを返すため、用途に応じて登録済み GraphQL または ConnectRPC に切り替えてください。
+
+## 通常の Web ホストで使う Tauri 互換コマンド
+
+`createReaxtConnectTransport(routes, options)` を使うと、VPS から配信する通常のブラウザーでも `createTauriV2Compat` を利用できます。許可した各コマンドを明示的に登録済みの Reaxt Connect 形式の単項メソッドに対応付け、同一オリジンの `fetch`、Cookie、JSON、CSRF 用 `x-reaxt: 1` ヘッダーで呼び出します。Tauri は使わず、REST API も作りません。VPS 側では対応するメソッドを登録し、認証・認可を実施してください。ブラウザー内の許可リストはセキュリティ境界ではありません。既定の接続先は現在のオリジンで、`baseUrl` にパス接頭辞を指定できます。
+
+~~~js
+import { createReaxtConnectTransport, createTauriV2Compat } from "/_adaptive/tauri.mjs";
+const routes = { saveDraft: { service: "drafts.DraftService", method: "Save" } };
+const transport = createReaxtConnectTransport(routes);
+const commands = createTauriV2Compat(Object.keys(routes), transport);
+await commands.invoke("saveDraft", { id: "draft-42" });
+~~~
+
+RFaRea の `serve_adaptive` はループバック専用のプレビューサーバーです。VPS で公開する場合は、本番用 RPoem ホストに Reaxt アプリをマウントし、対応する Connect 形式のメソッドをそこで登録します。このアダプターは通常の Web ページから利用できますが、それだけで Tauri の Rust コマンドを公開するものではありません。

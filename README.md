@@ -1074,3 +1074,17 @@ await compat.invoke("save_draft", { id: "draft-42" });
 ~~~
 
 This is API-shape compatibility only. A browser without an injected host transport gets an explicit error; use the app's registered GraphQL or ConnectRPC transport where needed. Test with node --test tests/tauri.test.mjs and, in RFaRea, cargo test --lib tauri_compat::tests.
+
+## Tauri-shaped commands on a regular web host
+
+`createReaxtConnectTransport(routes, options)` lets `createTauriV2Compat` run in an ordinary browser served from a VPS. It maps each allowed command to an explicitly registered Reaxt Connect-style unary method and uses same-origin `fetch`, cookies, JSON, and the `x-reaxt: 1` CSRF header. It does not use Tauri or create a REST API. The VPS host must register each mapped method and enforce authentication and authorization; the browser allowlist is not a security boundary. The default base URL is the current origin. A path prefix can be supplied with `baseUrl`.
+
+~~~js
+import { createReaxtConnectTransport, createTauriV2Compat } from "/_adaptive/tauri.mjs";
+const routes = { saveDraft: { service: "drafts.DraftService", method: "Save" } };
+const transport = createReaxtConnectTransport(routes);
+const commands = createTauriV2Compat(Object.keys(routes), transport);
+await commands.invoke("saveDraft", { id: "draft-42" });
+~~~
+
+RFaRea's `serve_adaptive` remains a loopback preview server. For public VPS hosting, mount the Reaxt app with the production RPoem host and register the mapped Connect-style methods there. This adapter is usable from a normal web page, but does not expose Tauri Rust commands by itself.

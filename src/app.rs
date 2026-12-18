@@ -618,6 +618,7 @@ mod adaptive_tests {
         assert_eq!(tauri.status, 200);
         let tauri = String::from_utf8(tauri.bytes.expect("registered Tauri bridge asset")).unwrap();
         assert!(tauri.contains("createTauriV2Compat"));
+        assert!(tauri.contains("createReaxtConnectTransport"));
         for _ in 0..2 {
             assert_eq!(app.handle("/news").status, 200);
         }

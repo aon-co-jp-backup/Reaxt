@@ -1059,4 +1059,18 @@ The VPS uses aruaru-db alone. MongoDB is configured for connection tests and sta
 
 公開され安定した内容には事前生成した静的 HTML を優先します。リクエストごとのデータ、認可、秘密情報には Hyper + Tokio を使います。通常のブラウザー操作には JavaScript モジュールを使い、Rust WASM はオフライン処理または明確に識別した高頻度操作に限ります。ポインター移動、アニメーションなどフレーム時間に敏感な処理は端末内で行い、確定した状態だけを許可済み GraphQL 操作または生成済み ConnectRPC/gRPC で送ります。アニメーションの各フレームで通信しません。60 FPS は1フレーム約16.7ミリ秒を目安に実機で測る目標であり、フレームワークの保証値ではありません。
 
-RGraphQL は Rust 側の構文解析と検査を担い、open-cosmo はフェデレーションスキーマ、許可済み操作、スキーマ管理、ゲートウェイルーティングを担います。構文検査だけではスキーマ妥当性や認可を保証しません。RHTML、RCSS、RJavaScript、RTypeScript、RJSON、RBootStrap は対応するコンパイラーとアダプターがある場合に標準技術と併用します。ブラウザーには互換性のある HTML、CSS、JavaScript モジュール、WASM glue を配信し、任意の JavaScript が WASM に変換できるとは想定しません。細粒度の状態管理には Signals を優先し、既存 Hooks API は互換性のため維持します。Rnpm の移植は選択的に進め、ブラウザー専用ライブラリーには監査済み JavaScript ラッパーも選択肢として残します。Tauri 互換は任意のデスクトップシェル用アダプター目標であり、サーバーやブラウザーへの依存にはしません。REST API は追加しません。
+RGraphQL は Rust 側の構文解析と検査を担い、open-cosmo はフェデレーションスキーマ、許可済み操作、スキーマ管理、ゲートウェイルーティングを担います。構文検査だけではスキーマ妥当性や認可を保証しません。RHTML、RCSS、RJavaScript、RTypeScript、RJSON、RBootStrap は対応するコンパイラーとアダプターがある場合に標準技術と併用します。ブラウザーには互換性のある HTML、CSS、JavaScript モジュール、WASM glue を配信し、任意の JavaScript が WASM に変換できるとは想定しません。細粒度の状態管理には Signals を優先し、既存 Hooks API は互換性のため維持します。Rnpm の移植は選択的に進め、ブラウザー専用ライブラリーには監査済み JavaScript ラッパーも選択肢として残します。Tauri v2 と同じ invoke 呼び出し形のブリッジを含みますが、Tauri 自体は使いません。ホストが許可リスト付きの IPC/RPC transport を注入します。REST API は追加しません。
+
+## Tauri v2互換 invoke アダプター / Tauri v2-compatible invoke adapter
+
+このアダプターは Tauri v2 の invoke(command, args) 呼び出し形との互換性を提供しますが、Tauri v2 を導入・起動せず、Tauri のグローバル変数も参照しません。createTauriV2Compat(allowlist, transport) は明示的な許可リストを検証し、ホストが注入する IPC または ConnectRPC transport に処理を渡します。transport がないブラウザーでは誤って HTTP 通信せず、初期化時にエラーになります。RFaRea の TauriV2Commands は Rust 側のコマンド登録と引数サイズ制限を提供します。認証・認可・JSON の解析・transport の実装はホスト側の責任です。
+
+例:
+
+~~~js
+import { createTauriV2Compat } from "/_adaptive/tauri.mjs";
+const desktop = createTauriV2Compat(["save_draft"], transport);
+await desktop.saveDraft({ id: "draft-42" });
+~~~
+
+ブリッジの試験は node --test tests/tauri.test.mjs で実行します。Tauri のないブラウザーでは利用不可エラーを返すため、用途に応じて登録済み GraphQL または ConnectRPC に切り替えてください。

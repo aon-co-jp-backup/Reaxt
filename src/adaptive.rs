@@ -25,6 +25,8 @@ pub enum Client {
     Wasm,
 }
 pub const LOADER: &str = include_str!("adaptive.mjs");
+/// Tauri v2-shaped invoke helper; the host injects a transport and no Tauri runtime is used.
+pub const TAURI_BRIDGE: &str = include_str!("tauri.mjs");
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub enum Markup {
     #[default]

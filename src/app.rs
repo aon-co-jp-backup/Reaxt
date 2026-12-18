@@ -169,6 +169,17 @@ impl App {
                 crate::adaptive::LOADER.as_bytes().to_vec(),
             );
         }
+        if !self
+            .assets
+            .iter()
+            .any(|(path, _, _)| path == "/_adaptive/tauri.mjs")
+        {
+            self = self.asset(
+                "/_adaptive/tauri.mjs",
+                "text/javascript; charset=utf-8",
+                crate::adaptive::TAURI_BRIDGE.as_bytes().to_vec(),
+            );
+        }
         assert!(
             !self.pages.iter().any(|(r, _)| r.pattern == route.pattern),
             "duplicate page"
@@ -603,6 +614,10 @@ mod adaptive_tests {
         assert_eq!(loader.status, 200);
         let loader = String::from_utf8(loader.bytes.expect("registered loader asset")).unwrap();
         assert!(loader.contains("WebAssembly.validate"));
+        let tauri = app.handle("/_adaptive/tauri.mjs");
+        assert_eq!(tauri.status, 200);
+        let tauri = String::from_utf8(tauri.bytes.expect("registered Tauri bridge asset")).unwrap();
+        assert!(tauri.contains("createTauriV2Compat"));
         for _ in 0..2 {
             assert_eq!(app.handle("/news").status, 200);
         }
